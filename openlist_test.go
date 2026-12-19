@@ -1,0 +1,270 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// mockOpenList is a minimal in-memory OpenList API: login, paginated
+// fs/list (capped at 2 entries per page to force pagination), fs/get
+// returning a signed raw_url, and the raw file itself.
+type mockOpenList struct {
+	dirs       map[string][]olEntry
+	failRoot   atomic.Bool
+	loginCount atomic.Int32
+	getCount   atomic.Int32
+	base       string
+}
+
+func dirEntry(name string) olEntry  { return olEntry{Name: name, IsDir: true, Modified: time.Now()} }
+func fileEntry(name string) olEntry { return olEntry{Name: name, Size: 8, Modified: time.Now()} }
+
+func newMockOpenList(t *testing.T) (*mockOpenList, *httptest.Server) {
+	t.Helper()
+	m := &mockOpenList{dirs: map[string][]olEntry{
+		"/Images": {
+			dirEntry("风景"), dirEntry("人物"), dirEntry("加密"),
+			dirEntry(".hidden"), fileEntry("root.jpg"),
+		},
+		"/Images/风景":        {dirEntry("山水集"), fileEntry(".hidden.jpg"), fileEntry("readme.txt")},
+		"/Images/风景/山水集":    {dirEntry("山"), dirEntry("水")},
+		"/Images/风景/山水集/山":  {fileEntry("c1.jpg"), fileEntry("c2.jpg"), fileEntry("c3.jpg"), fileEntry("c4.jpg"), fileEntry("c5.jpg")},
+		"/Images/风景/山水集/水":  {fileEntry("c6.jpg")},
+		"/Images/人物":        {dirEntry("写真集")},
+		"/Images/人物/写真集":    {dirEntry("户外")},
+		"/Images/人物/写真集/户外": {fileEntry("c7.jpg")},
+		"/Images/.hidden":   {fileEntry("secret.jpg")},
+		"/Images/加密":        {fileEntry("locked.jpg")},
+	}}
+	mux := http.NewServeMux()
+	write := func(w http.ResponseWriter, code int, msg string, data any) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": code, "message": msg, "data": data})
+	}
+	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Username, Password string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Username != "admin" || body.Password != "secret" {
+			write(w, 401, "bad credentials", nil)
+			return
+		}
+		m.loginCount.Add(1)
+		write(w, 200, "success", map[string]any{"token": "tok123"})
+	})
+	authed := func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Header.Get("Authorization") != "tok123" {
+			write(w, 401, "unauthorized", nil)
+			return false
+		}
+		return true
+	}
+	mux.HandleFunc("POST /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
+		if !authed(w, r) {
+			return
+		}
+		var body struct {
+			Path    string `json:"path"`
+			Page    int    `json:"page"`
+			PerPage int    `json:"per_page"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Path == "/Images" && m.failRoot.Load() {
+			write(w, 500, "boom", nil)
+			return
+		}
+		if body.Path == "/Images/加密" {
+			write(w, 403, "password is incorrect", nil)
+			return
+		}
+		entries, ok := m.dirs[body.Path]
+		if !ok {
+			write(w, 404, "not found", nil)
+			return
+		}
+		per := body.PerPage
+		if per > 2 {
+			per = 2 // force pagination
+		}
+		start := (body.Page - 1) * per
+		if start > len(entries) {
+			start = len(entries)
+		}
+		end := start + per
+		if end > len(entries) {
+			end = len(entries)
+		}
+		write(w, 200, "success", map[string]any{
+			"content": entries[start:end], "total": len(entries),
+		})
+	})
+	mux.HandleFunc("POST /api/fs/get", func(w http.ResponseWriter, r *http.Request) {
+		if !authed(w, r) {
+			return
+		}
+		var body struct {
+			Path string `json:"path"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		m.getCount.Add(1)
+		write(w, 200, "success", map[string]any{
+			"raw_url": m.base + "/raw" + body.Path + "?sign=abc:9999999999",
+		})
+	})
+	mux.HandleFunc("GET /raw/", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("JPEGDATA"))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	m.base = srv.URL
+	return m, srv
+}
+
+func cloudServer(t *testing.T) (*mockOpenList, *server, http.Handler) {
+	t.Helper()
+	mock, olSrv := newMockOpenList(t)
+	// Local source with a top folder that also exists in the cloud.
+	dir := t.TempDir()
+	writePNG(t, filepath.Join(dir, "风景", "本地集", "x.png"), 40, 20)
+	writePNG(t, filepath.Join(dir, "本地类", "集", "y.png"), 20, 40)
+
+	client := newOpenListClient(openListConfig{
+		BaseURL: olSrv.URL, Username: "admin", Password: "secret", Dir: "/Images",
+	})
+	store := NewStore(dir)
+	store.openlist = client
+	if err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	srv := &server{store: store, openlist: client, siteName: "测试站", dataDir: t.TempDir()}
+	return mock, srv, srv.routes(newRateLimiter(1000, time.Minute))
+}
+
+func TestOpenListScanMerge(t *testing.T) {
+	mock, srv, _ := cloudServer(t)
+	images, _, categories, _ := srv.store.Counts()
+	// Cloud: 5 （山， paginated) + 1 （水） + 1 （人物） + 1 (root) = 8.
+	// Hidden, non-image and password-protected entries are skipped.
+	// Local: 2. Total 10.
+	if images != 10 {
+		t.Fatalf("images=%d want 10", images)
+	}
+	if mock.loginCount.Load() == 0 {
+		t.Fatal("expected a login exchange for username/password auth")
+	}
+	cats := map[string]int{}
+	var cloudImg *Image
+	for _, img := range srv.store.Images() {
+		cats[img.Category]++
+		if img.Source == "openlist" && strings.HasSuffix(img.RemotePath, "c1.jpg") {
+			cloudImg = img
+		}
+		if strings.Contains(img.RelPath, "secret") || strings.Contains(img.RelPath, "locked") {
+			t.Fatalf("skipped entry was indexed: %+v", img)
+		}
+	}
+	// Folder tags merge across sources: local 风景 (1) + cloud 风景 (6).
+	if cats["风景"] != 7 || cats["人物"] != 1 || cats["默认"] != 1 || cats["本地类"] != 1 || categories != 4 {
+		t.Fatalf("categories %v (total %d)", cats, categories)
+	}
+	if cloudImg == nil {
+		t.Fatal("cloud image c1.jpg not indexed")
+	}
+	if cloudImg.Orientation != "unknown" || cloudImg.Width != 0 ||
+		strings.Join(cloudImg.Tags, "/") != "风景/山水集/山" ||
+		cloudImg.GalleryName != "山" || cloudImg.GalleryPath != "风景/山水集/山" {
+		t.Fatalf("cloud meta %+v", cloudImg)
+	}
+}
+
+func TestOpenListServeRedirectAndProxy(t *testing.T) {
+	mock, srv, h := cloudServer(t)
+	var id string
+	for _, img := range srv.store.Images() {
+		if img.Source == "openlist" && strings.HasSuffix(img.RemotePath, "c1.jpg") {
+			id = img.ID
+		}
+	}
+	rec := get(t, h, "/v1/image/"+id)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("cloud image status %d want 302", rec.Code)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.Contains(loc, "/raw/Images/") || !strings.Contains(loc, "sign=") {
+		t.Fatalf("redirect location %q", loc)
+	}
+	// Second request reuses the cached raw_url.
+	_ = get(t, h, "/v1/image/"+id)
+	if mock.getCount.Load() != 1 {
+		t.Fatalf("fs/get called %d times, want 1 (cached)", mock.getCount.Load())
+	}
+	rec = get(t, h, "/v1/image/"+id+"?proxy=1")
+	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
+		rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("proxy status %d type %s body %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	rec = get(t, h, "/v1/image/"+id+"/meta")
+	var meta map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta["source"] != "openlist" || meta["orientation"] != "unknown" {
+		t.Fatalf("meta %+v", meta)
+	}
+	// Random by merged top-folder category and by middle folder tag.
+	rec = get(t, h, "/v1/random?category=风景&format=json")
+	if rec.Code != 200 {
+		t.Fatalf("random merged category status %d", rec.Code)
+	}
+	if rec = get(t, h, "/v1/random?tag=山水集&format=json"); rec.Code != 200 {
+		t.Fatalf("random middle folder tag status %d", rec.Code)
+	}
+}
+
+func TestOpenListFailureKeepsIndex(t *testing.T) {
+	mock, srv, _ := cloudServer(t)
+	before, _, _, _ := srv.store.Counts()
+	mock.failRoot.Store(true)
+	if err := srv.store.Scan(); err == nil {
+		t.Fatal("expected scan error when the API fails")
+	}
+	after, _, _, _ := srv.store.Counts()
+	if after != before {
+		t.Fatalf("index changed on API failure: %d -> %d", before, after)
+	}
+	// Recovery: next successful scan replaces the cloud index again.
+	mock.failRoot.Store(false)
+	if err := srv.store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	if n, _, _, _ := srv.store.Counts(); n != before {
+		t.Fatalf("images after recovery %d want %d", n, before)
+	}
+}
+
+func TestOpenListTokenAuth(t *testing.T) {
+	_, olSrv := newMockOpenList(t)
+	client := newOpenListClient(openListConfig{
+		BaseURL: olSrv.URL, Token: "tok123", Dir: "/Images/人物",
+	})
+	store := NewStore("") // cloud-only
+	store.openlist = client
+	if err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	images, _, _, _ := store.Counts()
+	if images != 1 {
+		t.Fatalf("cloud-only images=%d want 1", images)
+	}
+	img := store.Images()[0]
+	// Relative to OPENLIST_DIR: both folders are tags, 写真集 is the
+	// top-level category, 户外 the direct parent gallery.
+	if img.Category != "写真集" || img.GalleryName != "户外" ||
+		strings.Join(img.Tags, "/") != "写真集/户外" {
+		t.Fatalf("relative mapping %s/%s tags %v", img.Category, img.GalleryName, img.Tags)
+	}
+}

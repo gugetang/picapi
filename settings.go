@@ -1,0 +1,302 @@
+package main
+
+// Admin settings: the /admin page can override the image sources and a
+// few site options at runtime. Persisted settings (DATA_DIR/settings.json,
+// mode 0600) take precedence over environment variables, which take
+// precedence over built-in defaults. Saving applies immediately and
+// rescans the index; no restart is needed. Secrets (OpenList token /
+// password) are stored in the settings file but never echoed back to the
+// browser or written to the log.
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// storedSettings is the on-disk form. Pointer fields distinguish "not
+// set in the UI" (fall back to env/default) from an explicitly saved
+// empty value (e.g. pic_dir "" means cloud-only).
+type storedSettings struct {
+	PicDir           *string `json:"pic_dir,omitempty"`
+	OpenListURL      *string `json:"openlist_url,omitempty"`
+	OpenListToken    *string `json:"openlist_token,omitempty"`
+	OpenListUsername *string `json:"openlist_username,omitempty"`
+	OpenListPassword *string `json:"openlist_password,omitempty"`
+	OpenListDir      *string `json:"openlist_dir,omitempty"`
+	SiteName         *string `json:"site_name,omitempty"`
+	Announcement     *string `json:"announcement,omitempty"`
+	AutoCrop         *bool   `json:"auto_crop,omitempty"`
+	RateLimit        *string `json:"rate_limit,omitempty"`
+	RescanSec        *int    `json:"rescan_sec,omitempty"`
+}
+
+// effectiveSettings is the resolved configuration actually in use.
+type effectiveSettings struct {
+	PicDir           string
+	OpenListURL      string
+	OpenListToken    string
+	OpenListUsername string
+	OpenListPassword string
+	OpenListDir      string
+	SiteName         string
+	Announcement     string
+	AutoCrop         bool
+	RateLimit        string
+	RescanSec        int
+}
+
+func (e effectiveSettings) rateLimit() (int, time.Duration) {
+	return parseRateLimit(e.RateLimit)
+}
+
+func (e effectiveSettings) openListClient() *openListClient {
+	if strings.TrimSpace(e.OpenListURL) == "" {
+		return nil
+	}
+	return newOpenListClient(openListConfig{
+		BaseURL:  e.OpenListURL,
+		Token:    e.OpenListToken,
+		Username: e.OpenListUsername,
+		Password: e.OpenListPassword,
+		Dir:      e.OpenListDir,
+	})
+}
+
+// envSettings reads the environment layer (with built-in defaults).
+func envSettings() effectiveSettings {
+	picDir, picSet := os.LookupEnv("PIC_DIR")
+	if !picSet {
+		picDir = "./photos"
+	}
+	rescanSec, _ := strconv.Atoi(env("RESCAN_SEC", "60"))
+	if rescanSec < 5 {
+		rescanSec = 60
+	}
+	rate := os.Getenv("RATE_LIMIT")
+	if rate == "" {
+		rate = "100/300"
+	}
+	return effectiveSettings{
+		PicDir:           picDir,
+		OpenListURL:      os.Getenv("OPENLIST_URL"),
+		OpenListToken:    os.Getenv("OPENLIST_TOKEN"),
+		OpenListUsername: os.Getenv("OPENLIST_USERNAME"),
+		OpenListPassword: os.Getenv("OPENLIST_PASSWORD"),
+		OpenListDir:      env("OPENLIST_DIR", "/"),
+		SiteName:         env("SITE_NAME", "Alilang 图片 API"),
+		Announcement:     env("SITE_ANNOUNCEMENT", ""),
+		AutoCrop:         os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
+		RateLimit:        rate,
+		RescanSec:        rescanSec,
+	}
+}
+
+func settingsPath(dataDir string) string {
+	return filepath.Join(dataDir, "settings.json")
+}
+
+// loadStoredSettings reads DATA_DIR/settings.json; a missing file is not
+// an error (no UI settings saved yet).
+func loadStoredSettings(dataDir string) (storedSettings, error) {
+	var st storedSettings
+	data, err := os.ReadFile(settingsPath(dataDir))
+	if os.IsNotExist(err) {
+		return st, nil
+	}
+	if err != nil {
+		return st, err
+	}
+	if err := json.Unmarshal(data, &st); err != nil {
+		return st, fmt.Errorf("settings.json: %w", err)
+	}
+	return st, nil
+}
+
+// resolveSettings overlays stored UI settings on the env layer.
+func resolveSettings(base effectiveSettings, st storedSettings) effectiveSettings {
+	out := base
+	if st.PicDir != nil {
+		out.PicDir = *st.PicDir
+	}
+	if st.OpenListURL != nil {
+		out.OpenListURL = *st.OpenListURL
+	}
+	if st.OpenListToken != nil {
+		out.OpenListToken = *st.OpenListToken
+	}
+	if st.OpenListUsername != nil {
+		out.OpenListUsername = *st.OpenListUsername
+	}
+	if st.OpenListPassword != nil {
+		out.OpenListPassword = *st.OpenListPassword
+	}
+	if st.OpenListDir != nil {
+		out.OpenListDir = *st.OpenListDir
+	}
+	if st.SiteName != nil {
+		out.SiteName = *st.SiteName
+	}
+	if st.Announcement != nil {
+		out.Announcement = *st.Announcement
+	}
+	if st.AutoCrop != nil {
+		out.AutoCrop = *st.AutoCrop
+	}
+	if st.RateLimit != nil {
+		out.RateLimit = *st.RateLimit
+	}
+	if st.RescanSec != nil {
+		out.RescanSec = *st.RescanSec
+	}
+	return out
+}
+
+// toStored converts the full effective settings for persistence. Once the
+// admin saves from the UI, the saved values win over env on later starts.
+func (e effectiveSettings) toStored() storedSettings {
+	return storedSettings{
+		PicDir:           &e.PicDir,
+		OpenListURL:      &e.OpenListURL,
+		OpenListToken:    &e.OpenListToken,
+		OpenListUsername: &e.OpenListUsername,
+		OpenListPassword: &e.OpenListPassword,
+		OpenListDir:      &e.OpenListDir,
+		SiteName:         &e.SiteName,
+		Announcement:     &e.Announcement,
+		AutoCrop:         &e.AutoCrop,
+		RateLimit:        &e.RateLimit,
+		RescanSec:        &e.RescanSec,
+	}
+}
+
+// saveStoredSettings writes settings.json atomically with mode 0600
+// (it may contain the OpenList token/password).
+func saveStoredSettings(dataDir string, st storedSettings) error {
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dataDir, ".settings-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, settingsPath(dataDir))
+}
+
+// validate checks an effective settings value before it is saved/applied.
+func (e effectiveSettings) validate() error {
+	if e.PicDir != "" {
+		info, err := os.Stat(e.PicDir)
+		if err != nil {
+			return fmt.Errorf("本地图片路径不存在: %s", e.PicDir)
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("本地图片路径不是目录: %s", e.PicDir)
+		}
+	}
+	if strings.TrimSpace(e.OpenListURL) != "" {
+		u, err := url.Parse(strings.TrimSpace(e.OpenListURL))
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("OpenList 地址无效，应为 http(s)://host 形式")
+		}
+	}
+	if e.RescanSec < 5 || e.RescanSec > 86400 {
+		return fmt.Errorf("重扫间隔应在 5-86400 秒之间")
+	}
+	if !validRateLimit(e.RateLimit) {
+		return fmt.Errorf("限流格式无效，应为 次数/秒，如 100/300 或 50/1m")
+	}
+	if len(e.SiteName) > 100 || len(e.Announcement) > 500 {
+		return fmt.Errorf("站点名或公告过长")
+	}
+	return nil
+}
+
+// validRateLimit reports whether s parses as "count" or "count/window"
+// with positive values (parseRateLimit alone silently falls back).
+func validRateLimit(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return false
+	}
+	parts := strings.SplitN(s, "/", 2)
+	n, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	if err != nil || n <= 0 || n > 1000000 {
+		return false
+	}
+	if len(parts) == 1 {
+		return true
+	}
+	w := strings.TrimSpace(parts[1])
+	if d, err := time.ParseDuration(w); err == nil {
+		return d > 0 && d <= 24*time.Hour
+	}
+	sec, err := strconv.Atoi(w)
+	return err == nil && sec > 0 && sec <= 86400
+}
+
+// normalize cleans user-entered values in place.
+func (e *effectiveSettings) normalize() {
+	e.PicDir = strings.TrimSpace(e.PicDir)
+	e.OpenListURL = strings.TrimRight(strings.TrimSpace(e.OpenListURL), "/")
+	e.OpenListUsername = strings.TrimSpace(e.OpenListUsername)
+	dir := strings.TrimSpace(e.OpenListDir)
+	if dir == "" {
+		dir = "/"
+	}
+	if !strings.HasPrefix(dir, "/") {
+		dir = "/" + dir
+	}
+	e.OpenListDir = path.Clean(dir)
+	e.SiteName = strings.TrimSpace(e.SiteName)
+	if e.SiteName == "" {
+		e.SiteName = "Alilang 图片 API"
+	}
+	e.RateLimit = strings.TrimSpace(e.RateLimit)
+}
+
+// changedFields lists which settings differ, for logging. Field names
+// only; secret values are never included.
+func changedFields(old, new effectiveSettings) []string {
+	var out []string
+	add := func(name string, changed bool) {
+		if changed {
+			out = append(out, name)
+		}
+	}
+	add("pic_dir", old.PicDir != new.PicDir)
+	add("openlist_url", old.OpenListURL != new.OpenListURL)
+	add("openlist_token", old.OpenListToken != new.OpenListToken)
+	add("openlist_username", old.OpenListUsername != new.OpenListUsername)
+	add("openlist_password", old.OpenListPassword != new.OpenListPassword)
+	add("openlist_dir", old.OpenListDir != new.OpenListDir)
+	add("site_name", old.SiteName != new.SiteName)
+	add("announcement", old.Announcement != new.Announcement)
+	add("auto_crop", old.AutoCrop != new.AutoCrop)
+	add("rate_limit", old.RateLimit != new.RateLimit)
+	add("rescan_sec", old.RescanSec != new.RescanSec)
+	return out
+}

@@ -1,0 +1,38 @@
+services:
+  picapi:
+    image: ghcr.io/gugetang/picapi:latest
+    build: .
+    container_name: picapi
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8899}:8899"
+    environment:
+      PORT: "8899"
+      # 本地图片目录；设为空字符串 "" 禁用本地源（纯云盘模式）
+      PIC_DIR: "${PIC_DIR-/photos}"
+      # OpenList 云盘源（可选）：填 URL 启用，token 与账号密码二选一
+      OPENLIST_URL: "${OPENLIST_URL:-}"
+      OPENLIST_TOKEN: "${OPENLIST_TOKEN:-}"
+      OPENLIST_USERNAME: "${OPENLIST_USERNAME:-}"
+      OPENLIST_PASSWORD: "${OPENLIST_PASSWORD:-}"
+      OPENLIST_DIR: "${OPENLIST_DIR:-/}"
+      DATA_DIR: /data
+      # 管理后端：首次部署打开 /admin 注册管理员账号；ADMIN_PASSWORD 可选，
+      # 仅作忘记密码时的恢复登录（设置后可用它登录并在设置页重置密码）
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # 本地路径浏览的允许根目录（默认 /，容器内即挂载点所在文件系统）
+      BROWSE_ROOT: "${BROWSE_ROOT:-/}"
+      SITE_NAME: "${SITE_NAME:-Alilang 图片 API}"
+      SITE_ANNOUNCEMENT: "${SITE_ANNOUNCEMENT:-}"
+      RESCAN_SEC: "${RESCAN_SEC:-60}"
+      RATE_LIMIT: "${RATE_LIMIT:-100/300}"
+      # 自定义英文后缀别名（可选）：名称=slug 逗号分隔，如 美女=girl,夜景=nightview
+      API_ALIASES: "${API_ALIASES:-}"
+      # 横竖裁剪压缩（可选）：JPEG 质量 / 自动按设备裁剪 / 处理结果缓存条数
+      JPEG_QUALITY: "${JPEG_QUALITY:-85}"
+      AUTO_CROP: "${AUTO_CROP:-0}"
+      CROP_CACHE_MAX: "${CROP_CACHE_MAX:-128}"
+    volumes:
+      # 图片目录只读挂载：把 ./photos 换成你的图片目录
+      - ./photos:/photos:ro
+      - ./data:/data

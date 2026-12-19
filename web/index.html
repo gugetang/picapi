@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片 API</title>
+<style>
+:root{--bg:#fafafa;--card:#fff;--text:#1a1a1a;--muted:#666;--line:#e5e5e5;--accent:#2563eb;--chip:#f0f0f0}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--card:#1c1c1c;--text:#eee;--muted:#999;--line:#333;--accent:#60a5fa;--chip:#2a2a2a}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:32px 0 12px}
+a{color:var(--accent);text-decoration:none}
+.notice{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:12px;display:none}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 18px;text-align:center;min-width:96px}
+.stat b{display:block;font-size:22px}.stat span{color:var(--muted);font-size:13px}
+.preview{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:16px}
+.preview img{width:100%;max-height:60vh;object-fit:contain;border-radius:8px;background:var(--chip);cursor:pointer}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button,select,input{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer;font-size:14px}
+.chip small{color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;position:relative}
+pre button{position:absolute;top:8px;right:8px;padding:2px 10px;font-size:13px}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}
+footer{color:var(--muted);font-size:13px;margin-top:40px;text-align:center}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal.open{display:flex}
+.dialog{background:var(--card);border-radius:12px;padding:20px;width:100%;max-width:440px}
+.dialog label{display:block;margin:10px 0 4px;font-size:14px}
+.dialog input,.dialog textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.muted{color:var(--muted);font-size:14px}
+h3{font-size:15px;margin:18px 0 8px}
+.apilinks{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.apilink{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.apilink:last-child{border-bottom:none}
+.apilink .lname{flex:0 0 130px;font-weight:600}
+.apilink .lname small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.apilink a{flex:1;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+.apilink button{flex:0 0 auto;padding:2px 10px;font-size:13px}
+@media(max-width:560px){.apilink{flex-wrap:wrap}.apilink .lname{flex-basis:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="siteName">图片 API</h1>
+  <nav><a href="/tags">全部标签</a> · <a href="#" id="feedbackLink">反馈</a></nav>
+</header>
+<div class="notice" id="notice"></div>
+<div class="stats" id="stats"></div>
+
+<section class="preview">
+  <img id="previewImg" alt="随机图片预览">
+  <div class="controls">
+    <button class="primary" id="refreshBtn">换一张</button>
+    <select id="orientation">
+      <option value="">自动方向</option>
+      <option value="landscape">横屏</option>
+      <option value="portrait">竖屏</option>
+    </select>
+    <input id="tagInput" placeholder="标签筛选（可空）" size="16">
+    <span class="muted" id="previewMeta"></span>
+  </div>
+</section>
+
+<h2>热门标签</h2>
+<div class="chips" id="hotTags"></div>
+
+<h2>精选标签</h2>
+<div class="chips" id="featuredTags"></div>
+<p><a href="/tags">查看全部标签 →</a></p>
+
+<h2>API 链接</h2>
+<p class="muted">以下地址按当前访问域名自动生成，点击打开、按钮复制，可直接用作图片地址或接口调用。</p>
+<h3>随机出图</h3>
+<div class="apilinks" id="randomLinks"></div>
+<h3>按标签出图</h3>
+<div class="apilinks" id="tagLinks"><div class="apilink"><span class="muted">加载中…</span></div></div>
+<p class="muted" id="tagLinksNote"></p>
+<h3>数据接口</h3>
+<div class="apilinks" id="dataLinks"></div>
+
+<h2>接口文档</h2>
+<table>
+<tr><th>接口</th><th>说明</th></tr>
+<tr><td><code>GET /random</code></td><td>随机图片，按设备自动选横竖屏</td></tr>
+<tr><td><code>GET /pc</code> / <code>GET /mobile</code></td><td>随机横屏 / 竖屏图片</td></tr>
+<tr><td><code>GET /v1/random</code></td><td>同 /random，支持全部筛选参数</td></tr>
+<tr><td><code>GET /api/beauty</code>、<code>GET /api/scenery</code>、<code>GET /api/sky</code></td><td>英文后缀：按文件夹标签随机出图（内置中英别名表，实际可用后缀以图库文件夹名为准），全部按设备自适应横竖屏</td></tr>
+<tr><td><code>GET /v1/image/{id}</code></td><td>按 id 取原图</td></tr>
+<tr><td><code>GET /v1/image/{id}/meta</code></td><td>图片元数据 JSON</td></tr>
+<tr><td><code>GET /v1/tags</code> / <code>GET /v1/categories</code></td><td>全部文件夹标签 / 顶层文件夹分类（兼容）列表与数量</td></tr>
+<tr><td><code>GET /v1/featured-tags?limit=20</code></td><td>按数量取精选标签</td></tr>
+<tr><td><code>GET /v1/tag/{name}/preview</code></td><td>该标签 6 张随机预览</td></tr>
+<tr><td><code>GET /v1/galleries?limit=20&amp;offset=0</code></td><td>文件夹图集分页列表（每个文件夹一个图集，含子级图片）</td></tr>
+<tr><td><code>GET /v1/gallery/{id}</code> / <code>GET /v1/gallery/random</code></td><td>文件夹图集详情 / 随机文件夹图集</td></tr>
+<tr><td><code>GET /v1/site-config</code></td><td>站点信息与统计</td></tr>
+</table>
+<p class="muted">随机接口筛选参数：<code>tag</code>、<code>category</code>、<code>orientation=portrait|landscape</code>、<code>include_tag</code>、<code>exclude_tag</code>、<code>include_category</code>、<code>exclude_category</code>（逗号分隔多值）；<code>format=json</code> 返回元数据而非图片。英文后缀同样支持 <code>format=json</code> 与 <code>orientation=</code> 显式覆盖自适应。所有出图接口支持裁剪压缩参数：<code>crop=portrait|landscape|1:1|9:16|16:9|4:3|3:4</code> 中心裁剪（横图可裁竖版），<code>w=1080</code> 限宽缩放，可组合如 <code>?crop=9:16&amp;w=1080</code>，输出 JPEG；webp/avif 原样出图并带 <code>X-Crop: unsupported</code> 头。单 IP 限流，超限返回 429。</p>
+
+<h2>用法示例</h2>
+<pre><button data-copy>复制</button><code id="ex1"></code></pre>
+<pre><button data-copy>复制</button><code id="ex2"></code></pre>
+<pre><button data-copy>复制</button><code id="ex3"></code></pre>
+
+<h2>常见问题</h2>
+<details><summary>图片多久更新一次？</summary><p>服务端定时重扫图片目录，新图片放进目录后自动收录，无需重启。</p></details>
+<details><summary>标签和图集怎么来的？</summary><p>文件夹就是标签：图片路径上每一级文件夹名都是它的标签；每个文件夹同时是一个图集，包含直属和子级图片。categories 接口为兼容保留，只返回顶层文件夹。</p></details>
+<details><summary>为什么返回 404 / 429？</summary><p>404 表示没有符合筛选条件的图片；429 表示请求太频繁，稍后再试。</p></details>
+<details><summary>可以直接把 /random 用作背景图吗？</summary><p>可以，它直接返回图片流。需要固定某一张时，用 format=json 拿到 id 后访问 /v1/image/{id}。</p></details>
+
+<footer>图片 API · by Alilang · <a href="/admin">设置</a></footer>
+</div>
+
+<div class="modal" id="feedbackModal">
+  <div class="dialog">
+    <h2 style="margin-top:0">意见反馈</h2>
+    <label>昵称（可空）</label><input id="fbName">
+    <label>联系方式（可空）</label><input id="fbContact">
+    <label>内容</label><textarea id="fbMessage" rows="4"></textarea>
+    <div class="controls">
+      <button class="primary" id="fbSubmit">提交</button>
+      <button id="fbClose">取消</button>
+      <span class="muted" id="fbTip"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const origin=location.origin;
+$("ex1").textContent=`<img src="${origin}/random" alt="随机图片">`;
+$("ex2").textContent=`curl "${origin}/v1/random?orientation=landscape&format=json"`;
+$("ex3").textContent=`const r = await fetch("${origin}/api/scenery?format=json");\nconst img = await r.json();\nconsole.log(img.url, img.width, img.height);`;
+async function copyText(text,btn){
+  try{await navigator.clipboard.writeText(text);}
+  catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+    ta.select();document.execCommand("copy");ta.remove();}
+  if(btn){btn.textContent="已复制";setTimeout(()=>btn.textContent="复制",1200);}
+}
+document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>
+  copyText(b.parentElement.querySelector("code").textContent,b));
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function linkRow(name,path,sub){
+  const url=origin+path;
+  return `<div class="apilink"><span class="lname">${esc(name)}${sub?`<small>${esc(sub)}</small>`:""}</span>`+
+    `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>`+
+    `<button data-copy-url="${esc(url)}">复制</button></div>`;
+}
+function renderStaticLinks(){
+  $("randomLinks").innerHTML=[
+    ["随机图片","/api/random","按设备自适应横竖屏"],
+    ["随机图片","/random","同上"],
+    ["横屏随机","/pc",""],
+    ["竖屏随机","/mobile",""],
+    ["随机信息 JSON","/api/random?format=json","返回元数据不出图"],
+  ].map(([n,p,s])=>linkRow(n,p,s)).join("");
+  $("dataLinks").innerHTML=[
+    ["全部标签","/v1/tags",""],
+    ["顶层分类","/v1/categories",""],
+    ["精选标签","/v1/featured-tags?limit=20",""],
+    ["图集列表","/v1/galleries?limit=20&offset=0",""],
+    ["随机图集","/v1/gallery/random",""],
+    ["站点统计","/v1/site-config",""],
+  ].map(([n,p,s])=>linkRow(n,p,s)).join("");
+}
+function renderTagLinks(tags,total){
+  if(!tags.length){$("tagLinks").innerHTML='<div class="apilink"><span class="muted">暂无标签，图片放进文件夹后自动生成</span></div>';return;}
+  $("tagLinks").innerHTML=tags.slice(0,30).map(t=>
+    linkRow(t.name,"/api/"+encodeURIComponent(t.slug||t.name),t.count+" 张")).join("");
+  $("tagLinksNote").innerHTML=total>30
+    ?`只列热门前 30 个标签（共 ${total} 个），全部标签见 <a href="/tags">标签页</a>，任意标签都可拼 ${esc(origin)}/api/标签后缀`:"";
+}
+renderStaticLinks();
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-copy-url]");
+  if(b)copyText(b.dataset.copyUrl,b);
+});
+
+let currentTag="";
+async function loadPreview(){
+  const p=new URLSearchParams({format:"json"});
+  const o=$("orientation").value; if(o)p.set("orientation",o);
+  const t=$("tagInput").value.trim(); if(t)p.set("tag",t);
+  if(currentTag)p.set("tag",currentTag);
+  try{
+    const r=await fetch("/v1/random?"+p);
+    if(!r.ok)throw new Error(r.status);
+    const img=await r.json();
+    $("previewImg").src=img.url;
+    $("previewImg").onclick=()=>window.open(img.url,"_blank");
+    $("previewMeta").textContent=`${img.width}×${img.height}`+(img.tags.length?" · "+img.tags.join(", "):" · 无标签");
+  }catch(e){$("previewMeta").textContent="暂无符合条件的图片";}
+}
+$("refreshBtn").onclick=loadPreview;
+$("orientation").onchange=loadPreview;
+$("tagInput").onchange=loadPreview;
+
+async function init(){
+  const cfg=await (await fetch("/v1/site-config")).json();
+  document.title=cfg.name;$("siteName").textContent=cfg.name;
+  if(cfg.announcement){$("notice").textContent=cfg.announcement;$("notice").style.display="block";}
+  const s=cfg.stats;
+  $("stats").innerHTML=[["图片",s.images],["文件夹图集",s.galleries],["顶层分类",s.categories],["标签",s.tags]]
+    .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+  const hot=await (await fetch("/v1/featured-tags?limit=12")).json();
+  $("hotTags").innerHTML=hot.tags.map(t=>
+    `<span class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></span>`).join("")||'<span class="muted">暂无标签</span>';
+  document.querySelectorAll("[data-hot-tag]").forEach(el=>el.onclick=()=>{
+    currentTag=currentTag===el.dataset.hotTag?"":el.dataset.hotTag;
+    $("tagInput").value=currentTag;loadPreview();
+  });
+  const ft=await (await fetch("/v1/featured-tags?limit=30")).json();
+  $("featuredTags").innerHTML=ft.tags.map(t=>
+    `<span class="chip" data-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></span>`).join("")||'<span class="muted">暂无标签</span>';
+  document.querySelectorAll("[data-tag]").forEach(el=>el.onclick=()=>{
+    currentTag=el.dataset.tag;$("tagInput").value=currentTag;loadPreview();
+  });
+  renderTagLinks(ft.tags,s.tags);
+  if(ft.tags.length)$("ex3").textContent=
+    `const r = await fetch("${origin}/api/${encodeURIComponent(ft.tags[0].slug||ft.tags[0].name)}?format=json");\nconst img = await r.json();\nconsole.log(img.url, img.width, img.height);`;
+  loadPreview();
+}
+init();
+
+$("feedbackLink").onclick=e=>{e.preventDefault();$("feedbackModal").classList.add("open");};
+$("fbClose").onclick=()=>$("feedbackModal").classList.remove("open");
+$("feedbackModal").onclick=e=>{if(e.target.id==="feedbackModal")e.target.classList.remove("open");};
+$("fbSubmit").onclick=async()=>{
+  const message=$("fbMessage").value.trim();
+  if(!message){$("fbTip").textContent="请填写内容";return;}
+  const r=await fetch("/v1/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:$("fbName").value,contact:$("fbContact").value,message})});
+  $("fbTip").textContent=r.ok?"已提交，谢谢！":"提交失败";
+  if(r.ok)setTimeout(()=>$("feedbackModal").classList.remove("open"),800);
+};
+</script>
+</body>
+</html>
