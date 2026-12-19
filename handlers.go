@@ -290,9 +290,9 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		http.Redirect(w, r, raw, http.StatusFound)
 		return
 	}
-	// Default: proxy-stream. fetchRaw sends no browser UA/Referer
-	// (the 115 CDN 403s signed URLs that carry them) and retries once
-	// with a refreshed signed URL on an upstream 403.
+	// Default: proxy-stream. fetchRaw sends the Python-urllib UA
+	// (the only one the 115 CDN accepts) with no Referer, and
+	// retries once with a refreshed signed URL on an upstream 403.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")

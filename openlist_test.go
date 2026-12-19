@@ -284,9 +284,9 @@ func TestOpenListTokenAuth(t *testing.T) {
 
 // TestCloudProxy403RetryRefreshesRawURL: the first signed URL is
 // rejected upstream with 403 (stale signature); the proxy must refresh
-// raw_url once (bypassing the cache) and succeed, sending no browser
-// UA/Referer (the 115 CDN 403s signed URLs that carry them) and
-// forwarding Range.
+// raw_url once (bypassing the cache) and succeed, sending the
+// Python-urllib UA (the only one the 115 CDN accepts) with no
+// Referer, and forwarding Range.
 func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	var base string
 	var getCount, rawOld, rawNew atomic.Int32
@@ -355,8 +355,8 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	mu.Lock()
 	ua, referer := seenUA, seenReferer
 	mu.Unlock()
-	if strings.Contains(ua, "Mozilla/5.0") || referer != "" {
-		t.Fatalf("upstream headers UA=%q Referer=%q, want default Go UA and no Referer", ua, referer)
+	if ua != "Python-urllib/3.13" || referer != "" {
+		t.Fatalf("upstream headers UA=%q Referer=%q, want Python-urllib/3.13 and no Referer", ua, referer)
 	}
 
 	// Range is forwarded and the partial response streamed back.

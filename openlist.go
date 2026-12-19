@@ -286,10 +286,10 @@ func (c *openListClient) rawURLMode(ctx context.Context, remotePath string, forc
 
 // fetchRaw GETs the signed URL for remotePath server-side (proxy
 // streaming / processing), forwarding the client's Range header when
-// given. It deliberately sends no browser-like User-Agent or Referer:
-// measured against the 115 CDN, the signed raw_url returns 200 for a
-// plain request (default Go UA) but 403 when a browser UA + Referer
-// are attached. On an upstream 403 — stale signature — it refreshes
+// given. It sends User-Agent: Python-urllib/3.13 and no Referer:
+// measured against the 115 CDN, that is the only UA the signed
+// raw_url accepts — the default Go UA, curl, wget, and browser UAs
+// all get 403. On an upstream 403 — stale signature — it refreshes
 // the signed URL once (bypassing the cache) and retries.
 // The caller owns resp.Body and must close it. A non-2xx final status
 // is returned as-is for the caller to map to an error.
@@ -303,6 +303,7 @@ func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader s
 		if err != nil {
 			return nil, err
 		}
+		req.Header.Set("User-Agent", "Python-urllib/3.13")
 		if rangeHeader != "" {
 			req.Header.Set("Range", rangeHeader)
 		}
