@@ -301,7 +301,7 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		log.Printf("cloud fetch %s upstream %d", img.RemotePath, resp.StatusCode)
+		b,_:=io.ReadAll(io.LimitReader(resp.Body,512)); log.Printf("cloud fetch %s upstream %d body %q", img.RemotePath, resp.StatusCode, string(b))
 		writeErr(w, http.StatusBadGateway, "cloud image fetch failed")
 		return
 	}
