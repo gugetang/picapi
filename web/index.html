@@ -197,6 +197,66 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
 @media(max-width:980px){.hero-grid{grid-template-columns:1fr;gap:24px}.duo{grid-template-columns:1fr}
   nav.main-nav{margin:0}.brand .sub{display:none}}
 @media(max-width:560px){.hero-grid{padding-top:28px}.preview img{min-height:220px}.preview .pbar .muted{flex-basis:100%}}
+
+/* Layout 2: framed glass page, full-bleed hero, stats bar, main+aside */
+body{padding:18px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 34px 0;border:1px solid var(--line-strong);border-radius:26px;
+  overflow:hidden;background:var(--glow),linear-gradient(180deg,var(--bg2),var(--bg) 420px);box-shadow:var(--shadow-lg)}
+header{margin:0 -34px;padding:16px 34px}
+.brand h1{font-size:24px}
+.searchbox{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;padding:0 12px;color:var(--muted);font-size:13px}
+.searchbox input{border:none;background:none;padding:8px 0;width:150px;box-shadow:none!important}
+.hero2{position:relative;margin:0 -34px;padding:54px 34px 34px;overflow:hidden;isolation:isolate}
+.hero2::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--hero-img,none) center/cover no-repeat;
+  opacity:.5;filter:saturate(1.1)}
+.hero2::after{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,var(--bg) 8%,transparent 55%),linear-gradient(0deg,var(--bg),transparent 45%)}
+.hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;padding:0;align-items:center}
+.hero-copy h2{font-size:clamp(40px,4.8vw,66px);line-height:1.14;font-weight:800}
+.urlbar{display:flex;align-items:center;gap:8px;margin-top:28px;background:var(--card);backdrop-filter:blur(16px);
+  border:1px solid var(--line-strong);border-radius:12px;padding:6px 6px 6px 16px;box-shadow:var(--shadow)}
+.urlbar code{flex:1;min-width:0;background:none;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.urlbar button{border-radius:9px;padding:8px 16px;white-space:nowrap}
+.preview{border-radius:18px;position:relative;overflow:visible}
+.preview .pwrap{border-radius:18px 18px 0 0;overflow:hidden;position:relative}
+.preview img{aspect-ratio:16/9.4;min-height:0;max-height:none;object-fit:cover}
+.preview .pbar{border-top:1px solid var(--line)}
+.float-card{position:absolute;left:-46px;bottom:64px;z-index:3;background:var(--card);backdrop-filter:blur(18px);
+  border:1px solid var(--line-strong);border-radius:16px;padding:14px 20px;box-shadow:var(--shadow-lg);min-width:168px}
+.float-card .flabel{color:var(--muted);font-size:12px;font-weight:700}
+.float-card .fvalue{font-size:34px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.float-card .fvalue small{font-size:15px;color:var(--muted)}
+.float-card .fsub{color:var(--accent);font-size:12px;font-weight:700}
+.stats{gap:0;background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;box-shadow:var(--shadow);margin-top:26px}
+.stat{border:none;border-radius:0;box-shadow:none;background:transparent;padding:22px 26px;
+  display:flex;align-items:center;gap:16px}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat::after{display:none}
+.stat .sicon{font-size:30px;color:var(--accent);line-height:1}
+.stat b{font-size:30px}
+.content-grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:22px;align-items:start;margin-top:34px}
+.aside{position:sticky;top:92px;display:grid;gap:18px}
+.aside .panel{margin-top:0}
+.tag-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+.tag-card{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);cursor:pointer;
+  aspect-ratio:16/10;background:var(--chip);box-shadow:var(--shadow)}
+.tag-card img{width:100%;height:100%;object-fit:cover;display:block;transition:.25s}
+.tag-card:hover img{transform:scale(1.05)}
+.tag-card .tlabel{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 9px;color:#fff;font-weight:700;font-size:14px;
+  background:linear-gradient(0deg,rgba(0,0,0,.62),transparent);display:flex;justify-content:space-between;align-items:end}
+.tag-card .tlabel small{font-weight:400;opacity:.85}
+.sec-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:6px}
+.sec-head h2{margin:0}
+.sec-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+footer{margin:44px -34px 0;padding:20px 34px;border-top:1px solid var(--line)}
+@media(max-width:1080px){.content-grid{grid-template-columns:1fr}.aside{position:static}
+  .float-card{left:14px}.searchbox{display:none}}
+@media(max-width:760px){body{padding:8px}.wrap{padding:0 16px;border-radius:18px}
+  header{margin:0 -16px;padding:12px 16px}.hero2{margin:0 -16px;padding:34px 16px 22px}
+  .tag-cards{grid-template-columns:repeat(2,1fr)}.stat{padding:16px}.stat .sicon{display:none}
+  footer{margin:36px -16px 0;padding:18px 16px}}
 </style>
 </head>
 <body>
@@ -209,9 +269,11 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
     <a href="/tags">全部标签</a>
     <a href="#docs">接口文档</a>
   </nav>
+  <div class="searchbox">⌕<input id="headSearch" placeholder="搜索标签…"></div>
   <div class="header-actions">
     <a class="plain" href="#" id="feedbackLink">反馈</a>
     <a class="plain" href="/admin">设置</a>
+    <a class="plain" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a>
     <a class="cta" href="/api/random" target="_blank" rel="noopener">随机出图 →</a>
   </div>
 </header>
@@ -221,18 +283,17 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
 </div>
 <div class="notice" id="notice"></div>
 
-<section class="hero-grid">
+<section class="hero2"><div class="hero-grid">
   <div class="hero-copy">
     <span class="badge">随机图片 API</span>
     <h2>让每一次请求，<br>都随机遇见<em>好图</em>。</h2>
     <p>按标签、方向与英文后缀随机出图，支持 JSON 元数据、裁剪压缩与直链调用。</p>
+    <div class="urlbar"><code id="heroUrl"></code>
+      <button id="copyHeroUrl" type="button">复制</button>
+      <button class="primary" id="heroRandom" type="button">⇄ 随机一张</button></div>
     <div class="hero-cta">
-      <a class="cta" href="#links">立即开始使用 →</a>
-      <a class="cta ghost" href="#docs">&lt;/&gt; 查看接口文档</a>
-    </div>
-    <div class="quick">
-      <div class="qhead"><span class="dot" style="background:#f87171"></span><span class="dot" style="background:#fbbf24"></span><span class="dot" style="background:#34d399"></span> 快速调用示例</div>
-      <pre><button data-copy>复制</button><code id="ex1"></code></pre>
+      <a class="cta" href="#docs">&lt;/&gt; 查看 API 文档</a>
+      <a class="cta ghost" href="#links">在线测试 →</a>
     </div>
     <div class="hero-feats"><span>无需注册即可调用</span><span>按设备自适应横竖屏</span><span>支持 HTTPS 直链</span></div>
   </div>
@@ -251,20 +312,27 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
       </select>
       <input id="tagInput" placeholder="标签筛选（可空）" size="14">
       <button class="primary" id="refreshBtn">换一张</button>
-      <button id="copyPreviewBtn" type="button">复制图片链接</button>
+      <button id="copyPreviewBtn" type="button">复制链接</button>
+      <button id="downloadBtn" type="button">下载原图</button>
     </div>
+    <div class="float-card"><div class="flabel">⚡ 响应时间</div>
+      <div class="fvalue"><span id="respMs">—</span><small> ms</small></div>
+      <div class="fsub">随机接口实时测量</div></div>
   </section>
-</section>
+</div></section>
 
 <div class="stats" id="stats"></div>
 
-<div class="duo">
-  <section class="panel">
-    <div class="panel-head"><h2>热门标签</h2><a href="/tags">查看全部 →</a></div>
-    <div class="chips" id="hotTags"></div>
-    <h3>精选标签</h3>
-    <div class="chips" id="featuredTags"></div>
-  </section>
+<div class="content-grid"><div class="main-col">
+<section class="panel" style="margin-top:0">
+  <div class="sec-head"><div><h2>热门分类标签</h2><p>点击标签，快速获取对应分类的随机图片</p></div>
+  <a href="/tags">查看全部标签 →</a></div>
+  <div class="chips" id="hotTags"></div>
+  <div class="tag-cards" id="tagCards"></div>
+  <h3>精选标签</h3>
+  <div class="chips" id="featuredTags"></div>
+</section>
+<div class="duo" style="grid-template-columns:1fr">
   <section class="panel" id="links">
     <div class="panel-head"><h2>常用接口</h2><a href="#docs">全部接口 →</a></div>
     <div class="apilinks" id="randomLinks"></div>
@@ -297,16 +365,26 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
 </table>
 <p class="muted">随机接口筛选参数：<code>tag</code>、<code>category</code>、<code>orientation=portrait|landscape</code>、<code>include_tag</code>、<code>exclude_tag</code>、<code>include_category</code>、<code>exclude_category</code>（逗号分隔多值）；<code>format=json</code> 返回元数据而非图片。英文后缀同样支持 <code>format=json</code> 与 <code>orientation=</code> 显式覆盖自适应。所有出图接口支持裁剪压缩参数：<code>crop=portrait|landscape|1:1|9:16|16:9|4:3|3:4</code> 中心裁剪（横图可裁竖版），<code>w=1080</code> 限宽缩放，可组合如 <code>?crop=9:16&amp;w=1080</code>，输出 JPEG；webp/avif 原样出图并带 <code>X-Crop: unsupported</code> 头。单 IP 限流，超限返回 429。</p>
 
-<h2>用法示例</h2>
-<pre><button data-copy>复制</button><code id="ex2"></code></pre>
-<pre><button data-copy>复制</button><code id="ex3"></code></pre>
-
 <h2>常见问题</h2>
 <details><summary>图片多久更新一次？</summary><p>服务端定时重扫图片目录，新图片放进目录后自动收录，无需重启。</p></details>
 <details><summary>标签和图集怎么来的？</summary><p>文件夹就是标签：图片路径上每一级文件夹名都是它的标签；每个文件夹同时是一个图集，包含直属和子级图片。categories 接口为兼容保留，只返回顶层文件夹。</p></details>
 <details><summary>为什么返回 404 / 429？</summary><p>404 表示没有符合筛选条件的图片；429 表示请求太频繁，稍后再试。</p></details>
 <details><summary>可以直接把 /random 用作背景图吗？</summary><p>可以，它直接返回图片流。需要固定某一张时，用 format=json 拿到 id 后访问 /v1/image/{id}。</p></details>
 
+</div>
+<aside class="aside">
+  <section class="panel">
+    <div class="panel-head"><h2>&lt;/&gt; 快速接入</h2><span class="muted">JSON</span></div>
+    <pre><button data-copy>复制</button><code id="ex3"></code></pre>
+    <div class="controls"><a class="cta" href="#docs">查看完整文档</a></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>快速调用</h2></div>
+    <pre><button data-copy>复制</button><code id="ex1"></code></pre>
+    <pre><button data-copy>复制</button><code id="ex2"></code></pre>
+  </section>
+</aside>
+</div>
 <footer>图片 API · by Alilang · <a href="/admin">设置</a></footer>
 </div>
 
@@ -327,6 +405,11 @@ nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2p
 <script>
 const $=id=>document.getElementById(id);
 const origin=location.origin;
+$("heroUrl").textContent=origin+"/v1/random?format=json";
+$("copyHeroUrl").onclick=e=>copyText($("heroUrl").textContent,e.target);
+$("heroRandom").onclick=()=>loadPreview();
+$("downloadBtn").onclick=()=>{if(previewUrl)window.open(previewUrl,"_blank");};
+$("headSearch").addEventListener("keydown",e=>{if(e.key==="Enter")location.href="/tags?q="+encodeURIComponent(e.target.value.trim());});
 $("ex1").textContent=`<img src="${origin}/random" alt="随机图片">`;
 $("ex2").textContent=`curl "${origin}/v1/random?orientation=landscape&format=json"`;
 $("ex3").textContent=`const r = await fetch("${origin}/api/scenery?format=json");\nconst img = await r.json();\nconsole.log(img.url, img.width, img.height);`;
@@ -382,11 +465,14 @@ async function loadPreview(){
   const o=$("orientation").value; if(o)p.set("orientation",o);
   const t=$("tagInput").value.trim(); if(t)p.set("tag",t);
   if(currentTag)p.set("tag",currentTag);
+  const t0=performance.now();
   try{
     const r=await fetch("/v1/random?"+p);
+    $("respMs").textContent=Math.round(performance.now()-t0);
     if(!r.ok)throw new Error(r.status);
     const img=await r.json();
     previewUrl=img.url;$("previewImg").src=img.url;
+    document.querySelector(".hero2").style.setProperty("--hero-img",`url("${img.url}")`);
     $("previewImg").onclick=()=>window.open(img.url,"_blank");
     $("previewMeta").textContent=`${img.width}×${img.height}`+(img.tags.length?" · "+img.tags.join(", "):" · 无标签");
   }catch(e){$("previewMeta").textContent="暂无符合条件的图片";}
@@ -404,7 +490,7 @@ async function init(){
   if(cfg.announcement){$("notice").textContent=cfg.announcement;$("notice").style.display="block";}
   const s=cfg.stats;
   $("stats").innerHTML=[["图片",s.images],["文件夹图集",s.galleries],["顶层分类",s.categories],["标签",s.tags]]
-    .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+    .map(([k,v],i)=>`<div class="stat"><span class="sicon">${["▦","⚡","⬡","🛡"][i]}</span><div><b>${v}</b><span>${k}</span></div></div>`).join("");
   const hot=await (await fetch("/v1/featured-tags?limit=12")).json();
   $("hotTags").innerHTML=hot.tags.map(t=>
     `<span class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></span>`).join("")||'<span class="muted">暂无标签</span>';
@@ -419,6 +505,18 @@ async function init(){
     currentTag=el.dataset.tag;$("tagInput").value=currentTag;loadPreview();
   });
   renderTagLinks(ft.tags,s.tags);
+  const cards=ft.tags.slice(0,4);
+  $("tagCards").innerHTML=cards.map(t=>`<div class="tag-card" data-card-tag="${esc(t.name)}">
+    <img alt="${esc(t.name)}" loading="lazy"><div class="tlabel"><span>${esc(t.name)}</span><small>${t.count} 张</small></div></div>`).join("");
+  document.querySelectorAll("[data-card-tag]").forEach(el=>el.onclick=()=>{
+    currentTag=el.dataset.cardTag;$("tagInput").value=currentTag;loadPreview();
+    window.scrollTo({top:0,behavior:"smooth"});});
+  cards.forEach(async(t,i)=>{
+    try{const pv=await (await fetch("/v1/tag/"+encodeURIComponent(t.name)+"/preview")).json();
+      const first=(pv.images||pv.preview||[])[0];
+      const url=first&&(first.url||(first.id?"/v1/image/"+first.id:""));
+      if(url)document.querySelectorAll("#tagCards img")[i].src=url;}catch(e){}
+  });
   if(ft.tags.length)$("ex3").textContent=
     `const r = await fetch("${origin}/api/${encodeURIComponent(ft.tags[0].slug||ft.tags[0].name)}?format=json");\nconst img = await r.json();\nconsole.log(img.url, img.width, img.height);`;
   loadPreview();

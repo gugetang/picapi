@@ -8,6 +8,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -60,6 +61,12 @@ func newOpenListClient(cfg openListConfig) *openListClient {
 	// must be fetched uncompressed.
 	rawTransport := http.DefaultTransport.(*http.Transport).Clone()
 	rawTransport.DisableCompression = true
+	// Force HTTP/1.1: even with identity encoding and the
+	// Python-urllib UA, the 115 CDN still 403s Go's HTTP/2
+	// requests (suspected TLS/HTTP2 fingerprinting). A non-nil
+	// empty TLSNextProto disables HTTP/2 negotiation entirely.
+	rawTransport.ForceAttemptHTTP2 = false
+	rawTransport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
 	return &openListClient{
 		cfg:      cfg,
 		http:     &http.Client{Timeout: 30 * time.Second},

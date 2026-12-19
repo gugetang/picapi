@@ -292,7 +292,7 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	var base string
 	var getCount, rawOld, rawNew atomic.Int32
 	var mu sync.Mutex
-	var seenUA, seenReferer, seenRange, seenAcceptEncoding string
+	var seenUA, seenReferer, seenRange, seenAcceptEncoding, seenProto string
 	mux := http.NewServeMux()
 	write := func(w http.ResponseWriter, data any) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "message": "ok", "data": data})
@@ -320,6 +320,7 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 		seenReferer = r.Header.Get("Referer")
 		seenRange = r.Header.Get("Range")
 		seenAcceptEncoding = r.Header.Get("Accept-Encoding")
+		seenProto = r.Proto
 		mu.Unlock()
 		if r.URL.Query().Get("sign") != "new" {
 			rawOld.Add(1)
@@ -355,11 +356,11 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 			getCount.Load(), rawOld.Load(), rawNew.Load())
 	}
 	mu.Lock()
-	ua, referer, acceptEncoding := seenUA, seenReferer, seenAcceptEncoding
+	ua, referer, acceptEncoding, proto := seenUA, seenReferer, seenAcceptEncoding, seenProto
 	mu.Unlock()
-	if ua != "Python-urllib/3.13" || referer != "" || acceptEncoding != "identity" {
-		t.Fatalf("upstream headers UA=%q Referer=%q Accept-Encoding=%q, want Python-urllib/3.13, no Referer, identity",
-			ua, referer, acceptEncoding)
+	if ua != "Python-urllib/3.13" || referer != "" || acceptEncoding != "identity" || proto != "HTTP/1.1" {
+		t.Fatalf("upstream UA=%q Referer=%q Accept-Encoding=%q Proto=%q, want Python-urllib/3.13, no Referer, identity, HTTP/1.1",
+			ua, referer, acceptEncoding, proto)
 	}
 
 	// Range is forwarded and the partial response streamed back.
@@ -381,5 +382,22 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	// The refreshed URL is cached now: no more fs/get calls.
 	if getCount.Load() != 2 {
 		t.Fatalf("fs/get=%d want 2 (refreshed URL cached)", getCount.Load())
+	}
+}
+
+func TestRawTransportForcesHTTP1(t *testing.T) {
+	c := newOpenListClient(openListConfig{BaseURL: "https://pan.example.com", Token: "t"})
+	tr, ok := c.rawHTTP.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("rawHTTP transport type %T, want *http.Transport", c.rawHTTP.Transport)
+	}
+	if tr.ForceAttemptHTTP2 {
+		t.Fatal("ForceAttemptHTTP2 must be false")
+	}
+	if tr.TLSNextProto == nil || len(tr.TLSNextProto) != 0 {
+		t.Fatalf("TLSNextProto = %v, want non-nil empty map (HTTP/2 disabled)", tr.TLSNextProto)
+	}
+	if !tr.DisableCompression {
+		t.Fatal("DisableCompression must stay true")
 	}
 }
