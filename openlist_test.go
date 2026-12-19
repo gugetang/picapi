@@ -11,15 +11,14 @@ import (
 	"time"
 )
 
-// mockOpenList is a minimal in-memory OpenList API: login, paginated
+// mockOpenList is a minimal in-memory OpenList API: token auth, paginated
 // fs/list (capped at 2 entries per page to force pagination), fs/get
 // returning a signed raw_url, and the raw file itself.
 type mockOpenList struct {
-	dirs       map[string][]olEntry
-	failRoot   atomic.Bool
-	loginCount atomic.Int32
-	getCount   atomic.Int32
-	base       string
+	dirs     map[string][]olEntry
+	failRoot atomic.Bool
+	getCount atomic.Int32
+	base     string
 }
 
 func dirEntry(name string) olEntry  { return olEntry{Name: name, IsDir: true, Modified: time.Now()} }
@@ -46,16 +45,6 @@ func newMockOpenList(t *testing.T) (*mockOpenList, *httptest.Server) {
 	write := func(w http.ResponseWriter, code int, msg string, data any) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": code, "message": msg, "data": data})
 	}
-	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Username, Password string }
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		if body.Username != "admin" || body.Password != "secret" {
-			write(w, 401, "bad credentials", nil)
-			return
-		}
-		m.loginCount.Add(1)
-		write(w, 200, "success", map[string]any{"token": "tok123"})
-	})
 	authed := func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Header.Get("Authorization") != "tok123" {
 			write(w, 401, "unauthorized", nil)
@@ -133,7 +122,7 @@ func cloudServer(t *testing.T) (*mockOpenList, *server, http.Handler) {
 	writePNG(t, filepath.Join(dir, "本地类", "集", "y.png"), 20, 40)
 
 	client := newOpenListClient(openListConfig{
-		BaseURL: olSrv.URL, Username: "admin", Password: "secret", Dir: "/Images",
+		BaseURL: olSrv.URL, Token: "tok123", Dir: "/Images",
 	})
 	store := NewStore(dir)
 	store.openlist = client
@@ -153,9 +142,7 @@ func TestOpenListScanMerge(t *testing.T) {
 	if images != 10 {
 		t.Fatalf("images=%d want 10", images)
 	}
-	if mock.loginCount.Load() == 0 {
-		t.Fatal("expected a login exchange for username/password auth")
-	}
+	_ = mock
 	cats := map[string]int{}
 	var cloudImg *Image
 	for _, img := range srv.store.Images() {

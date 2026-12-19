@@ -9,6 +9,6 @@ services:
     # OpenList 云盘、AI 识别、本地路径等都在启动后打开 /admin
     # 首次注册管理员账号，再在后台设置页配置，部署文件不用预填。
     volumes:
-      # 图片目录只读挂载：把 ./photos 换成你的图片目录
-      - ./photos:/photos:ro
+      # 本地图片目录只读挂载：宿主机 ./picapi 放图片，容器内 /picapi
+      - ./picapi:/picapi:ro
       - ./data:/data

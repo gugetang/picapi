@@ -148,19 +148,14 @@ input[type=text],input[type=password],input[type=number],textarea,select{width:1
   <div class="card">
     <h2 style="margin-top:0">图片来源</h2>
     <label>本地图片路径 <span class="hint">留空 = 纯云盘模式；文件夹即标签</span></label>
-    <div class="row"><input type="text" id="picDir" placeholder="/photos"><button id="browseLocalBtn" type="button">浏览…</button></div>
+    <div class="row"><input type="text" id="picDir" placeholder="/picapi"><button id="browseLocalBtn" type="button">浏览…</button></div>
     <div class="browse" id="localBrowse"></div>
 
     <label>OpenList 地址 <span class="hint">留空 = 不启用云盘源</span></label>
     <input type="text" id="olUrl" placeholder="https://pan.example.com">
-    <label>OpenList Token <span class="hint" id="olTokenHint">与账号密码二选一，token 优先</span></label>
+    <label>OpenList Token <span class="hint" id="olTokenHint">在 OpenList 后台「设置 → 其他 → 令牌」获取</span></label>
     <input type="password" id="olToken" placeholder="留空不修改" autocomplete="off">
     <label class="check"><input type="checkbox" id="clearToken"> 清除已保存的 Token</label>
-    <label>OpenList 用户名</label>
-    <input type="text" id="olUser" autocomplete="off">
-    <label>OpenList 密码 <span class="hint" id="olPassHint"></span></label>
-    <input type="password" id="olPass" placeholder="留空不修改" autocomplete="off">
-    <label class="check"><input type="checkbox" id="clearPass"> 清除已保存的 OpenList 密码</label>
     <label>云盘图片路径 <span class="hint">挂载云盘下的图片根目录</span></label>
     <div class="row"><input type="text" id="olDir" placeholder="/115Drive/Images"><button id="browseCloudBtn" type="button">浏览…</button></div>
     <div class="browse" id="cloudBrowse"></div>
@@ -246,10 +241,7 @@ async function loadSettings(){
   $('picDir').value=s.pic_dir||'';
   $('olUrl').value=s.openlist_url||'';
   $('olToken').value='';$('clearToken').checked=false;
-  $('olTokenHint').textContent=s.openlist_token_set?'已设置，留空不修改':'未设置；与账号密码二选一，token 优先';
-  $('olUser').value=s.openlist_username||'';
-  $('olPass').value='';$('clearPass').checked=false;
-  $('olPassHint').textContent=s.openlist_password_set?'已设置，留空不修改':'未设置';
+  $('olTokenHint').textContent=s.openlist_token_set?'已设置，留空不修改':'未设置；在 OpenList 后台「设置 → 其他 → 令牌」获取';
   $('olDir').value=s.openlist_dir||'/';
   $('siteName').value=s.site_name||'';
   $('announcement').value=s.announcement||'';
@@ -291,8 +283,7 @@ $('saveBtn').onclick=async()=>{
   const body={
     pic_dir:$('picDir').value,openlist_url:$('olUrl').value,
     openlist_token:$('olToken').value,clear_token:$('clearToken').checked,
-    openlist_username:$('olUser').value,openlist_password:$('olPass').value,
-    clear_password:$('clearPass').checked,openlist_dir:$('olDir').value,
+    openlist_dir:$('olDir').value,
     site_name:$('siteName').value,announcement:$('announcement').value,
     auto_crop:$('autoCrop').checked,rate_limit:$('rateLimit').value,
     rescan_sec:parseInt($('rescanSec').value,10)||60,
@@ -344,8 +335,7 @@ async function browseLocal(path){
 $('browseLocalBtn').onclick=()=>browseLocal($('picDir').value);
 async function browseCloud(path){
   const el=$('cloudBrowse');
-  const body={url:$('olUrl').value,token:$('olToken').value,username:$('olUser').value,
-    password:$('olPass').value,path:path||'/'};
+  const body={url:$('olUrl').value,token:$('olToken').value,path:path||'/'};
   const {status,data}=await api('POST','/admin/api/browse-cloud',body);
   if(status!==200){tip('saveTip',data.error||'浏览云盘失败');return;}
   renderBrowse(el,data,p=>{$('olDir').value=p;},browseCloud);
@@ -356,3 +346,4 @@ init();
 </script>
 </body>
 </html>
+

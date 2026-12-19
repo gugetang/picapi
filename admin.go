@@ -517,8 +517,6 @@ func (s *server) currentSettings() effectiveSettings {
 	if s.openlist != nil {
 		cfg.OpenListURL = s.openlist.cfg.BaseURL
 		cfg.OpenListToken = s.openlist.cfg.Token
-		cfg.OpenListUsername = s.openlist.cfg.Username
-		cfg.OpenListPassword = s.openlist.cfg.Password
 		cfg.OpenListDir = s.openlist.cfg.Dir
 	}
 	return cfg
@@ -554,24 +552,22 @@ func (s *server) applySettings(cfg effectiveSettings) error {
 // settingsView is what the admin page sees: secrets only as set-flags.
 func settingsView(cfg effectiveSettings) map[string]any {
 	return map[string]any{
-		"pic_dir":               cfg.PicDir,
-		"openlist_url":          cfg.OpenListURL,
-		"openlist_token_set":    cfg.OpenListToken != "",
-		"openlist_username":     cfg.OpenListUsername,
-		"openlist_password_set": cfg.OpenListPassword != "",
-		"openlist_dir":          cfg.OpenListDir,
-		"site_name":             cfg.SiteName,
-		"announcement":          cfg.Announcement,
-		"auto_crop":             cfg.AutoCrop,
-		"rate_limit":            cfg.RateLimit,
-		"rescan_sec":            cfg.RescanSec,
-		"ai_enabled":            cfg.AIEnabled,
-		"ai_provider":           cfg.AIProvider,
-		"ai_base_url":           cfg.AIBaseURL,
-		"ai_api_key_set":        cfg.AIAPIKey != "",
-		"ai_model":              cfg.AIModel,
-		"ai_concurrency":        cfg.AIConcurrency,
-		"ai_daily_limit":        cfg.AIDailyLimit,
+		"pic_dir":            cfg.PicDir,
+		"openlist_url":       cfg.OpenListURL,
+		"openlist_token_set": cfg.OpenListToken != "",
+		"openlist_dir":       cfg.OpenListDir,
+		"site_name":          cfg.SiteName,
+		"announcement":       cfg.Announcement,
+		"auto_crop":          cfg.AutoCrop,
+		"rate_limit":         cfg.RateLimit,
+		"rescan_sec":         cfg.RescanSec,
+		"ai_enabled":         cfg.AIEnabled,
+		"ai_provider":        cfg.AIProvider,
+		"ai_base_url":        cfg.AIBaseURL,
+		"ai_api_key_set":     cfg.AIAPIKey != "",
+		"ai_model":           cfg.AIModel,
+		"ai_concurrency":     cfg.AIConcurrency,
+		"ai_daily_limit":     cfg.AIDailyLimit,
 	}
 }
 
@@ -591,27 +587,24 @@ func (s *server) handleAdminGetSettings(w http.ResponseWriter, r *http.Request) 
 }
 
 type saveSettingsBody struct {
-	PicDir           string `json:"pic_dir"`
-	OpenListURL      string `json:"openlist_url"`
-	OpenListToken    string `json:"openlist_token"` // empty = keep existing
-	ClearToken       bool   `json:"clear_token"`
-	OpenListUsername string `json:"openlist_username"`
-	OpenListPassword string `json:"openlist_password"` // empty = keep existing
-	ClearPassword    bool   `json:"clear_password"`
-	OpenListDir      string `json:"openlist_dir"`
-	SiteName         string `json:"site_name"`
-	Announcement     string `json:"announcement"`
-	AutoCrop         bool   `json:"auto_crop"`
-	RateLimit        string `json:"rate_limit"`
-	RescanSec        int    `json:"rescan_sec"`
-	AIEnabled        bool   `json:"ai_enabled"`
-	AIProvider       string `json:"ai_provider"`
-	AIBaseURL        string `json:"ai_base_url"`
-	AIAPIKey         string `json:"ai_api_key"` // empty = keep existing
-	ClearAIKey       bool   `json:"clear_ai_key"`
-	AIModel          string `json:"ai_model"`
-	AIConcurrency    int    `json:"ai_concurrency"`
-	AIDailyLimit     int    `json:"ai_daily_limit"`
+	PicDir        string `json:"pic_dir"`
+	OpenListURL   string `json:"openlist_url"`
+	OpenListToken string `json:"openlist_token"` // empty = keep existing
+	ClearToken    bool   `json:"clear_token"`
+	OpenListDir   string `json:"openlist_dir"`
+	SiteName      string `json:"site_name"`
+	Announcement  string `json:"announcement"`
+	AutoCrop      bool   `json:"auto_crop"`
+	RateLimit     string `json:"rate_limit"`
+	RescanSec     int    `json:"rescan_sec"`
+	AIEnabled     bool   `json:"ai_enabled"`
+	AIProvider    string `json:"ai_provider"`
+	AIBaseURL     string `json:"ai_base_url"`
+	AIAPIKey      string `json:"ai_api_key"` // empty = keep existing
+	ClearAIKey    bool   `json:"clear_ai_key"`
+	AIModel       string `json:"ai_model"`
+	AIConcurrency int    `json:"ai_concurrency"`
+	AIDailyLimit  int    `json:"ai_daily_limit"`
 }
 
 func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request) {
@@ -627,24 +620,22 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	}
 	old := s.currentSettings()
 	cfg := effectiveSettings{
-		PicDir:           body.PicDir,
-		OpenListURL:      body.OpenListURL,
-		OpenListToken:    old.OpenListToken,
-		OpenListUsername: body.OpenListUsername,
-		OpenListPassword: old.OpenListPassword,
-		OpenListDir:      body.OpenListDir,
-		SiteName:         body.SiteName,
-		Announcement:     body.Announcement,
-		AutoCrop:         body.AutoCrop,
-		RateLimit:        body.RateLimit,
-		RescanSec:        body.RescanSec,
-		AIEnabled:        body.AIEnabled,
-		AIProvider:       body.AIProvider,
-		AIBaseURL:        body.AIBaseURL,
-		AIAPIKey:         old.AIAPIKey,
-		AIModel:          body.AIModel,
-		AIConcurrency:    body.AIConcurrency,
-		AIDailyLimit:     body.AIDailyLimit,
+		PicDir:        body.PicDir,
+		OpenListURL:   body.OpenListURL,
+		OpenListToken: old.OpenListToken,
+		OpenListDir:   body.OpenListDir,
+		SiteName:      body.SiteName,
+		Announcement:  body.Announcement,
+		AutoCrop:      body.AutoCrop,
+		RateLimit:     body.RateLimit,
+		RescanSec:     body.RescanSec,
+		AIEnabled:     body.AIEnabled,
+		AIProvider:    body.AIProvider,
+		AIBaseURL:     body.AIBaseURL,
+		AIAPIKey:      old.AIAPIKey,
+		AIModel:       body.AIModel,
+		AIConcurrency: body.AIConcurrency,
+		AIDailyLimit:  body.AIDailyLimit,
 	}
 	if body.AIAPIKey != "" {
 		cfg.AIAPIKey = body.AIAPIKey
@@ -657,12 +648,6 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	}
 	if body.ClearToken {
 		cfg.OpenListToken = ""
-	}
-	if body.OpenListPassword != "" {
-		cfg.OpenListPassword = body.OpenListPassword
-	}
-	if body.ClearPassword {
-		cfg.OpenListPassword = ""
 	}
 	cfg.normalize()
 	if err := cfg.validate(); err != nil {
@@ -764,11 +749,9 @@ func (s *server) handleAdminBrowseLocal(w http.ResponseWriter, r *http.Request) 
 }
 
 type browseCloudBody struct {
-	URL      string `json:"url"`      // empty = saved settings
-	Token    string `json:"token"`    // empty = saved settings
-	Username string `json:"username"` // empty = saved settings
-	Password string `json:"password"` // empty = saved settings
-	Path     string `json:"path"`
+	URL   string `json:"url"`   // empty = saved settings
+	Token string `json:"token"` // empty = saved settings
+	Path  string `json:"path"`
 }
 
 // handleAdminBrowseCloud lists folders on the OpenList instance so the
@@ -787,11 +770,9 @@ func (s *server) handleAdminBrowseCloud(w http.ResponseWriter, r *http.Request) 
 	}
 	cfg := s.currentSettings()
 	olCfg := openListConfig{
-		BaseURL:  firstNonEmpty(body.URL, cfg.OpenListURL),
-		Token:    firstNonEmpty(body.Token, cfg.OpenListToken),
-		Username: firstNonEmpty(body.Username, cfg.OpenListUsername),
-		Password: firstNonEmpty(body.Password, cfg.OpenListPassword),
-		Dir:      "/",
+		BaseURL: firstNonEmpty(body.URL, cfg.OpenListURL),
+		Token:   firstNonEmpty(body.Token, cfg.OpenListToken),
+		Dir:     "/",
 	}
 	if strings.TrimSpace(olCfg.BaseURL) == "" {
 		writeErr(w, http.StatusBadRequest, "请先填写 OpenList 地址")

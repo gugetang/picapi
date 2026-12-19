@@ -145,54 +145,141 @@ details p{color:var(--muted);margin:8px 0 4px}
   .preview .controls .muted{margin-left:0;flex-basis:100%}
   th,td{padding:10px 12px}
 }
+
+/* Layout 1: top nav, two-column hero, stats row, tags/API duo */
+.wrap{max-width:1240px}
+header{gap:18px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .sub{color:var(--muted);font-size:13px;border-left:1px solid var(--line-strong);padding-left:12px;white-space:nowrap}
+nav.main-nav{margin:0 auto}
+nav.main-nav a.active{color:var(--accent);font-weight:700;box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.header-actions a.plain{color:var(--text);font-size:14px;padding:6px 10px}
+.cta{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--accent2),var(--accent));
+  color:var(--on-accent);border-radius:10px;padding:9px 20px;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+.cta:hover{text-decoration:none;filter:brightness(1.06)}
+.cta.ghost{background:var(--card);color:var(--text);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding:48px 0 8px}
+.hero-copy .badge{display:inline-flex;align-items:center;gap:7px;background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700}
+.hero-copy .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 0 4px var(--accent-soft)}
+.hero-copy h2{font-size:clamp(34px,4.6vw,54px);line-height:1.16;margin:20px 0 14px;letter-spacing:-.02em}
+.hero-copy h2::before{display:none}
+.hero-copy h2 em{font-style:normal;background:linear-gradient(92deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-copy p{color:var(--muted);font-size:16px;margin:0;max-width:520px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.hero-cta .cta{border-radius:12px;padding:12px 26px}
+.quick{margin-top:30px;background:var(--card);backdrop-filter:blur(14px);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.quick .qhead{display:flex;align-items:center;gap:7px;padding:11px 16px;border-bottom:1px solid var(--line);
+  font-size:13px;font-weight:700;color:var(--muted)}
+.quick .dot{width:11px;height:11px;border-radius:50%}
+.quick pre{margin:0;border:none;border-radius:0;box-shadow:none;background:transparent}
+.hero-feats{display:flex;gap:22px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:13px}
+.hero-feats span::before{content:"✓ ";color:var(--accent);font-weight:800}
+.preview{margin-top:0;padding:0;overflow:hidden;border-radius:24px}
+.preview .pwrap{position:relative}
+.preview img{border-radius:0;max-height:56vh;min-height:300px;object-fit:cover;width:100%}
+.preview .pbadge{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:7px;
+  background:var(--header-bg);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;
+  padding:5px 14px;font-size:13px;font-weight:700}
+.preview .pbadge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent2)}
+.preview .pref{position:absolute;top:16px;right:16px;background:var(--header-bg);backdrop-filter:blur(12px)}
+.preview .pbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:14px 16px}
+.preview .pbar .muted{margin-right:auto;font-size:13px;min-width:0}
+.duo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start;margin-top:8px}
+.duo .panel{margin-top:0;height:100%}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.panel-head h2{margin:0;font-size:18px}
+.panel-head a{font-size:13px;white-space:nowrap}
+.duo .apilinks{box-shadow:none}
+@media(max-width:980px){.hero-grid{grid-template-columns:1fr;gap:24px}.duo{grid-template-columns:1fr}
+  nav.main-nav{margin:0}.brand .sub{display:none}}
+@media(max-width:560px){.hero-grid{padding-top:28px}.preview img{min-height:220px}.preview .pbar .muted{flex-basis:100%}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1 id="siteName">图片 API</h1>
-  <nav><a href="/tags">全部标签</a> · <a href="#" id="feedbackLink">反馈</a></nav>
+  <div class="brand"><h1 id="siteName">图片 API</h1><span class="sub">随机图片 API</span></div>
+  <nav class="main-nav">
+    <a class="active" href="/">首页</a>
+    <a href="#links">API 链接</a>
+    <a href="/tags">全部标签</a>
+    <a href="#docs">接口文档</a>
+  </nav>
+  <div class="header-actions">
+    <a class="plain" href="#" id="feedbackLink">反馈</a>
+    <a class="plain" href="/admin">设置</a>
+    <a class="cta" href="/api/random" target="_blank" rel="noopener">随机出图 →</a>
+  </div>
 </header>
 <div class="setup-banner" id="setupBanner">
   <span>首次部署：请先注册管理员账号，注册后在后台设置图片路径、OpenList 云盘与 AI 识别。</span>
   <a href="/admin/register">注册管理员账号</a>
 </div>
-<section class="hero"><span class="badge">随机图片 API</span><h2>让每一次请求，<br>都随机遇见<em>好图</em>。</h2><p>按标签、方向与英文后缀随机出图，支持 JSON 元数据、裁剪压缩与直链调用。</p></section>
 <div class="notice" id="notice"></div>
-<div class="stats" id="stats"></div>
 
-<section class="preview">
-  <img id="previewImg" alt="随机图片预览">
-  <div class="controls">
-    <button class="primary" id="refreshBtn">换一张</button>
-    <select id="orientation">
-      <option value="">自动方向</option>
-      <option value="landscape">横屏</option>
-      <option value="portrait">竖屏</option>
-    </select>
-    <input id="tagInput" placeholder="标签筛选（可空）" size="16">
-    <span class="muted" id="previewMeta"></span>
+<section class="hero-grid">
+  <div class="hero-copy">
+    <span class="badge">随机图片 API</span>
+    <h2>让每一次请求，<br>都随机遇见<em>好图</em>。</h2>
+    <p>按标签、方向与英文后缀随机出图，支持 JSON 元数据、裁剪压缩与直链调用。</p>
+    <div class="hero-cta">
+      <a class="cta" href="#links">立即开始使用 →</a>
+      <a class="cta ghost" href="#docs">&lt;/&gt; 查看接口文档</a>
+    </div>
+    <div class="quick">
+      <div class="qhead"><span class="dot" style="background:#f87171"></span><span class="dot" style="background:#fbbf24"></span><span class="dot" style="background:#34d399"></span> 快速调用示例</div>
+      <pre><button data-copy>复制</button><code id="ex1"></code></pre>
+    </div>
+    <div class="hero-feats"><span>无需注册即可调用</span><span>按设备自适应横竖屏</span><span>支持 HTTPS 直链</span></div>
   </div>
+  <section class="preview">
+    <div class="pwrap">
+      <img id="previewImg" alt="随机图片预览">
+      <span class="pbadge">随机图片 · 实时预览</span>
+      <button class="pref" id="refreshBtnTop" type="button">↻ 随机刷新</button>
+    </div>
+    <div class="pbar">
+      <span class="muted" id="previewMeta"></span>
+      <select id="orientation">
+        <option value="">自动方向</option>
+        <option value="landscape">横屏</option>
+        <option value="portrait">竖屏</option>
+      </select>
+      <input id="tagInput" placeholder="标签筛选（可空）" size="14">
+      <button class="primary" id="refreshBtn">换一张</button>
+      <button id="copyPreviewBtn" type="button">复制图片链接</button>
+    </div>
+  </section>
 </section>
 
-<h2>热门标签</h2>
-<div class="chips" id="hotTags"></div>
+<div class="stats" id="stats"></div>
 
-<h2>精选标签</h2>
-<div class="chips" id="featuredTags"></div>
-<p><a href="/tags">查看全部标签 →</a></p>
+<div class="duo">
+  <section class="panel">
+    <div class="panel-head"><h2>热门标签</h2><a href="/tags">查看全部 →</a></div>
+    <div class="chips" id="hotTags"></div>
+    <h3>精选标签</h3>
+    <div class="chips" id="featuredTags"></div>
+  </section>
+  <section class="panel" id="links">
+    <div class="panel-head"><h2>常用接口</h2><a href="#docs">全部接口 →</a></div>
+    <div class="apilinks" id="randomLinks"></div>
+  </section>
+</div>
 
 <h2>API 链接</h2>
 <p class="muted">以下地址按当前访问域名自动生成，点击打开、按钮复制，可直接用作图片地址或接口调用。</p>
-<h3>随机出图</h3>
-<div class="apilinks" id="randomLinks"></div>
 <h3>按标签出图</h3>
 <div class="apilinks" id="tagLinks"><div class="apilink"><span class="muted">加载中…</span></div></div>
 <p class="muted" id="tagLinksNote"></p>
 <h3>数据接口</h3>
 <div class="apilinks" id="dataLinks"></div>
 
-<h2>接口文档</h2>
+<h2 id="docs">接口文档</h2>
 <table>
 <tr><th>接口</th><th>说明</th></tr>
 <tr><td><code>GET /random</code></td><td>随机图片，按设备自动选横竖屏</td></tr>
@@ -211,7 +298,6 @@ details p{color:var(--muted);margin:8px 0 4px}
 <p class="muted">随机接口筛选参数：<code>tag</code>、<code>category</code>、<code>orientation=portrait|landscape</code>、<code>include_tag</code>、<code>exclude_tag</code>、<code>include_category</code>、<code>exclude_category</code>（逗号分隔多值）；<code>format=json</code> 返回元数据而非图片。英文后缀同样支持 <code>format=json</code> 与 <code>orientation=</code> 显式覆盖自适应。所有出图接口支持裁剪压缩参数：<code>crop=portrait|landscape|1:1|9:16|16:9|4:3|3:4</code> 中心裁剪（横图可裁竖版），<code>w=1080</code> 限宽缩放，可组合如 <code>?crop=9:16&amp;w=1080</code>，输出 JPEG；webp/avif 原样出图并带 <code>X-Crop: unsupported</code> 头。单 IP 限流，超限返回 429。</p>
 
 <h2>用法示例</h2>
-<pre><button data-copy>复制</button><code id="ex1"></code></pre>
 <pre><button data-copy>复制</button><code id="ex2"></code></pre>
 <pre><button data-copy>复制</button><code id="ex3"></code></pre>
 
@@ -290,7 +376,7 @@ document.addEventListener("click",e=>{
   if(b)copyText(b.dataset.copyUrl,b);
 });
 
-let currentTag="";
+let currentTag="";let previewUrl="";
 async function loadPreview(){
   const p=new URLSearchParams({format:"json"});
   const o=$("orientation").value; if(o)p.set("orientation",o);
@@ -300,12 +386,14 @@ async function loadPreview(){
     const r=await fetch("/v1/random?"+p);
     if(!r.ok)throw new Error(r.status);
     const img=await r.json();
-    $("previewImg").src=img.url;
+    previewUrl=img.url;$("previewImg").src=img.url;
     $("previewImg").onclick=()=>window.open(img.url,"_blank");
     $("previewMeta").textContent=`${img.width}×${img.height}`+(img.tags.length?" · "+img.tags.join(", "):" · 无标签");
   }catch(e){$("previewMeta").textContent="暂无符合条件的图片";}
 }
 $("refreshBtn").onclick=loadPreview;
+$("refreshBtnTop").onclick=loadPreview;
+$("copyPreviewBtn").onclick=e=>{if(previewUrl)copyText(previewUrl,e.target);};
 $("orientation").onchange=loadPreview;
 $("tagInput").onchange=loadPreview;
 

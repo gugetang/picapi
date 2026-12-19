@@ -2,8 +2,8 @@ package main
 
 // OpenList cloud-drive image source. The library can be read from an
 // OpenList instance over its HTTP API instead of (or in addition to) the
-// local picture directory. Credentials come from the environment only and
-// are never logged or sent to the frontend.
+// local picture directory. Authentication is by API token only; the token
+// is never logged or sent to the frontend.
 
 import (
 	"bytes"
@@ -23,19 +23,14 @@ import (
 )
 
 type openListConfig struct {
-	BaseURL  string // e.g. https://pan.example.com (no trailing slash)
-	Token    string // static API token, takes precedence
-	Username string // or username/password, exchanged for a token
-	Password string
-	Dir      string // remote root directory, default "/"
+	BaseURL string // e.g. https://pan.example.com (no trailing slash)
+	Token   string // API token (only supported credential)
+	Dir     string // remote root directory, default "/"
 }
 
 type openListClient struct {
 	cfg  openListConfig
 	http *http.Client
-
-	mu    sync.Mutex
-	token string
 
 	rawMu    sync.Mutex
 	rawCache map[string]rawEntry
@@ -58,7 +53,6 @@ func newOpenListClient(cfg openListConfig) *openListClient {
 	return &openListClient{
 		cfg:      cfg,
 		http:     &http.Client{Timeout: 30 * time.Second},
-		token:    cfg.Token,
 		rawCache: map[string]rawEntry{},
 	}
 }
@@ -78,19 +72,6 @@ type olEnvelope struct {
 	Data    json.RawMessage `json:"data"`
 }
 
-// do performs one API call. On a 401 with username/password configured it
-// logs in again and retries once. The returned error never contains the
-// token or password.
-func (c *openListClient) do(ctx context.Context, apiPath string, body any, out any) error {
-	err := c.doOnce(ctx, apiPath, body, out, true)
-	if err != nil && c.cfg.Username != "" && isAuthError(err) {
-		if lerr := c.login(ctx); lerr == nil {
-			return c.doOnce(ctx, apiPath, body, out, false)
-		}
-	}
-	return err
-}
-
 type olError struct {
 	code    int
 	message string
@@ -100,23 +81,9 @@ func (e *olError) Error() string {
 	return fmt.Sprintf("openlist api code %d: %s", e.code, e.message)
 }
 
-func isAuthError(err error) bool {
-	oe, ok := err.(*olError)
-	return ok && (oe.code == 401 || oe.code == 403)
-}
-
-func (c *openListClient) doOnce(ctx context.Context, apiPath string, body any, out any, allowLogin bool) error {
-	c.mu.Lock()
-	token := c.token
-	c.mu.Unlock()
-	if token == "" && allowLogin && c.cfg.Username != "" {
-		if err := c.login(ctx); err != nil {
-			return err
-		}
-		c.mu.Lock()
-		token = c.token
-		c.mu.Unlock()
-	}
+// do performs one API call with the configured API token. The returned
+// error never contains the token.
+func (c *openListClient) do(ctx context.Context, apiPath string, body any, out any) error {
 	var buf bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&buf).Encode(body); err != nil {
@@ -128,8 +95,8 @@ func (c *openListClient) doOnce(ctx context.Context, apiPath string, body any, o
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("Authorization", token)
+	if c.cfg.Token != "" {
+		req.Header.Set("Authorization", c.cfg.Token)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -152,27 +119,6 @@ func (c *openListClient) doOnce(ctx context.Context, apiPath string, body any, o
 			return fmt.Errorf("openlist %s: %w", apiPath, err)
 		}
 	}
-	return nil
-}
-
-func (c *openListClient) login(ctx context.Context) error {
-	var data struct {
-		Token string `json:"token"`
-	}
-	body := map[string]any{"username": c.cfg.Username, "password": c.cfg.Password}
-	c.mu.Lock()
-	c.token = ""
-	c.mu.Unlock()
-	err := c.doOnce(ctx, "/api/auth/login", body, &data, false)
-	if err != nil {
-		return fmt.Errorf("openlist login failed: %w", err)
-	}
-	if data.Token == "" {
-		return fmt.Errorf("openlist login failed: empty token")
-	}
-	c.mu.Lock()
-	c.token = data.Token
-	c.mu.Unlock()
 	return nil
 }
 

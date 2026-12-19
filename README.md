@@ -56,18 +56,18 @@ services:
     ports:
       - "8899:8899"
     volumes:
-      - ./photos:/photos:ro   # 把 ./photos 换成你的图片目录，只读挂载
+      - ./picapi:/picapi:ro   # 本地图片目录，只读挂载
       - ./data:/data          # 设置、反馈与缓存
 ```
 
 ```bash
-mkdir -p photos data
+mkdir -p picapi data
 docker compose up -d
 docker compose logs -f picapi   # 看索引日志
 # 更新：docker compose pull && docker compose up -d
 ```
 
-启动后打开首页 `http://服务器IP:8899/`，顶部横幅会提示首次注册管理员账号（也可直接打开 `/admin`，未注册时自动跳注册页）。OpenList 云盘（地址、Token 或账号密码、云盘路径）、AI 识别、本地图片路径等都在后台设置页配置，保存即生效；本地与云盘可并存合并索引。
+启动后打开首页 `http://服务器IP:8899/`，顶部横幅会提示首次注册管理员账号（也可直接打开 `/admin`，未注册时自动跳注册页）。OpenList 云盘（地址、Token、云盘路径）、AI 识别、本地图片路径等都在后台设置页配置，保存即生效；本地与云盘可并存合并索引。
 
 `data` 目录权限：宿主机 `./data` 常为 root 所有，容器以 root 启动时会自动把挂载的 `/data` 属主改为容器内 `app`（uid 10001）再降权运行，无需手动处理。若用旧镜像注册时报 `permission denied` 写 `/data/admin.json`，在宿主机执行 `chown -R 10001:10001 ./data` 后重启容器，或更新到新镜像。
 
@@ -78,12 +78,12 @@ docker compose logs -f picapi   # 看索引日志
 ```bash
 git clone https://github.com/gugetang/picapi.git
 cd picapi
-mkdir -p photos data
-# 把图片放进 photos/；OpenList 云盘等在启动后 /admin 后台设置
+mkdir -p picapi data
+# 把图片放进 picapi/；OpenList 云盘等在启动后 /admin 后台设置
 docker compose up -d --build
 ```
 
-仓库自带 `docker-compose.yml` 为最简版（镜像、端口、photos 只读、data）；OpenList、AI 等在 `/admin` 后台设置。更新：`git pull && docker compose up -d --build`。
+仓库自带 `docker-compose.yml` 为最简版（镜像、端口、picapi 只读挂载、data）；OpenList、AI 等在 `/admin` 后台设置。更新：`git pull && docker compose up -d --build`。
 
 ### 方式三：二进制直接运行
 
@@ -143,7 +143,7 @@ journalctl -u picapi -f
 前置条件：已装 1Panel。步骤：
 
 1. 容器 → 编排 → 创建编排，名称填 `picapi`。
-2. 把方式一的最简 compose 内容粘贴进去：`./photos` 改为服务器上图片目录的绝对路径（如 `/opt/picapi/photos:/photos:ro`），`./data` 同理改绝对路径。启动后打开 `/admin` 首次注册，OpenList 云盘等在后台设置。
+2. 把方式一的最简 compose 内容粘贴进去：`./picapi` 改为服务器上图片目录的绝对路径（如 `/opt/picapi/picapi:/picapi:ro`），`./data` 同理改绝对路径。启动后打开 `/admin` 首次注册，OpenList 云盘等在后台设置。
 3. 端口 `8899` 如需外网直连，在云厂商安全组与 1Panel 防火墙放行；绑域名走反代则不用放行。
 4. 保存并启动，在编排列表看日志确认索引完成，再按文首命令验证。
 5. 更新镜像：编排里执行拉取镜像后重建，或终端 `docker compose pull && docker compose up -d`。
@@ -189,10 +189,9 @@ pic.example.com {
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PORT` | `8899` | 监听端口 |
-| `PIC_DIR` | `./photos` | 可选：本地图片目录（只读即可），也可在后台设置；留空禁用本地源 |
+| `PIC_DIR` | `/picapi` | 可选：本地图片目录（只读即可），也可在后台设置；留空禁用本地源。旧设置 `/photos` 不存在时自动回退 `/picapi` |
 | `OPENLIST_URL` | 空 | 可选预填：OpenList 地址；推荐在 `/admin` 后台设置 |
 | `OPENLIST_TOKEN` | 空 | 可选预填：OpenList API token；推荐在后台设置 |
-| `OPENLIST_USERNAME` / `OPENLIST_PASSWORD` | 空 | 可选预填：OpenList 账号密码；推荐在后台设置 |
 | `OPENLIST_DIR` | `/` | 可选预填：云盘图片根目录；推荐在后台设置 |
 | `DATA_DIR` | `./data` | 数据目录（管理员账号、设置、反馈与缓存），需可写；Docker 部署时容器启动自动 chown 给 `app`（10001） |
 | `SITE_NAME` | `Alilang 图片 API` | 可选：站点名称，也可在后台设置 |
@@ -227,7 +226,7 @@ pic.example.com {
 - **本地图片路径**：可点「浏览…」在服务器目录中点选（受 `BROWSE_ROOT`
   限制，默认 `/`；Docker 部署时即容器内文件系统，图片目录需先挂载进容器）；
   留空为纯云盘模式。填写的路径会校验存在且为目录。
-- **OpenList 云盘**：地址、Token 或账号密码、云盘图片路径（可点「浏览…」
+- **OpenList 云盘**：地址、Token（在 OpenList 后台「设置 → 其他 → 令牌」获取）、云盘图片路径（可点「浏览…」
   按云盘文件夹点选，未保存的地址/凭证也可先浏览再保存）。
 - 站点名、公告、按设备自动裁剪开关、单 IP 限流、重扫间隔。
 - AI 自动识别：开关、提供商（OpenAI 兼容 / Anthropic Claude）、接口地址、
@@ -394,3 +393,4 @@ curl "http://localhost:8899/api/beauty?crop=9:16&w=1080" -o out.jpg  # 横图裁
 - 图片 id 为相对路径哈希（云盘图为远程路径哈希），文件不改名 id 不变
 - webp 可读尺寸判方向；avif 及读不到尺寸的图片方向为 `unknown`，不参与方向筛选
 - 服务只读图片目录，不提供上传与删除
+

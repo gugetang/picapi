@@ -198,6 +198,15 @@ func TestAdminSaveSettingsRescansAndPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := effectiveSettings{PicDir: "/env/path", SiteName: "env站", RescanSec: 60, RateLimit: "100/300"}
+	// Legacy pic_dir=/photos falls back to /picapi when /photos is gone,
+	// and legacy openlist username/password fields are ignored.
+	if _, err := os.Stat("/photos"); os.IsNotExist(err) {
+		legacy := "/photos"
+		got := resolveSettings(env, storedSettings{PicDir: &legacy})
+		if got.PicDir != "/picapi" {
+			t.Fatalf("legacy /photos fallback: %q", got.PicDir)
+		}
+	}
 	resolved := resolveSettings(env, stored)
 	if resolved.PicDir != newDir || resolved.SiteName != "新站名" || resolved.OpenListToken != "tok-123" {
 		t.Fatalf("stored settings should win over env: %+v", resolved)
