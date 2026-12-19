@@ -509,6 +509,7 @@ func (s *server) currentSettings() effectiveSettings {
 	cfg := effectiveSettings{
 		SiteName: s.siteName, Announcement: s.announcement,
 		AutoCrop: s.autoCrop, RateLimit: "100/300", RescanSec: 60,
+		CacheEnabled: defaultCacheEnabled, CacheMaxGB: defaultCacheMaxGB,
 		OpenListDir: "/", AIProvider: "openai", AIConcurrency: 2,
 	}
 	if s.store != nil {
@@ -534,6 +535,7 @@ func (s *server) applySettings(cfg effectiveSettings) error {
 	s.announcement = cfg.Announcement
 	s.autoCrop = cfg.AutoCrop
 	s.cfgMu.Unlock()
+	s.diskCache().configure(cfg.CacheEnabled, cfg.CacheMaxGB)
 	if s.store != nil {
 		s.store.setSources(cfg.PicDir, ol)
 	}
@@ -557,6 +559,8 @@ func settingsView(cfg effectiveSettings) map[string]any {
 		"openlist_token_set": cfg.OpenListToken != "",
 		"openlist_dir":       cfg.OpenListDir,
 		"openlist_redirect":  cfg.OpenListRedirect,
+		"cache_enabled":      cfg.CacheEnabled,
+		"cache_max_gb":       cfg.CacheMaxGB,
 		"site_name":          cfg.SiteName,
 		"announcement":       cfg.Announcement,
 		"auto_crop":          cfg.AutoCrop,
@@ -583,7 +587,24 @@ func (s *server) handleAdminGetSettings(w http.ResponseWriter, r *http.Request) 
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
 		},
-		"ai": s.aiProgress(),
+		"ai":    s.aiProgress(),
+		"cache": s.diskCache().stats(),
+	})
+}
+
+// handleAdminClearCache empties the local disk cache of cloud
+// originals; the next request for each image refetches from the cloud.
+func (s *server) handleAdminClearCache(w http.ResponseWriter, r *http.Request) {
+	if !checkCSRF(w, r) {
+		return
+	}
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	s.diskCache().clear()
+	log.Printf("admin cleared image cache")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "cache": s.diskCache().stats(),
 	})
 }
 
@@ -594,6 +615,8 @@ type saveSettingsBody struct {
 	ClearToken       bool   `json:"clear_token"`
 	OpenListDir      string `json:"openlist_dir"`
 	OpenListRedirect bool   `json:"openlist_redirect"`
+	CacheEnabled     bool   `json:"cache_enabled"`
+	CacheMaxGB       int    `json:"cache_max_gb"`
 	SiteName         string `json:"site_name"`
 	Announcement     string `json:"announcement"`
 	AutoCrop         bool   `json:"auto_crop"`
@@ -627,6 +650,8 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 		OpenListToken:    old.OpenListToken,
 		OpenListDir:      body.OpenListDir,
 		OpenListRedirect: body.OpenListRedirect,
+		CacheEnabled:     body.CacheEnabled,
+		CacheMaxGB:       body.CacheMaxGB,
 		SiteName:         body.SiteName,
 		Announcement:     body.Announcement,
 		AutoCrop:         body.AutoCrop,
@@ -670,6 +695,7 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 		"ok": true, "changed": changed,
 		"settings": settingsView(cfg),
 		"ai":       s.aiProgress(),
+		"cache":    s.diskCache().stats(),
 		"stats": map[string]any{
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,

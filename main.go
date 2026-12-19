@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -90,6 +91,7 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.HandleFunc("POST /admin/api/reset-password", s.handleAdminResetPassword)
 	mux.HandleFunc("GET /admin/api/settings", s.handleAdminGetSettings)
 	mux.HandleFunc("POST /admin/api/settings", s.handleAdminSaveSettings)
+	mux.HandleFunc("POST /admin/api/cache/clear", s.handleAdminClearCache)
 	mux.HandleFunc("GET /admin/api/browse-local", s.handleAdminBrowseLocal)
 	mux.HandleFunc("POST /admin/api/browse-cloud", s.handleAdminBrowseCloud)
 
@@ -136,6 +138,8 @@ func main() {
 	}
 	olClient := cfg.openListClient()
 	store.openlist = olClient
+	imgCache := newDiskCache(filepath.Join(dataDir, "cache"), cfg.CacheEnabled, cfg.CacheMaxGB)
+	store.imgCache = imgCache
 	if olClient != nil {
 		log.Printf("openlist source enabled: %s dir %s", olClient.hostLabel(), olClient.cfg.Dir)
 	}
@@ -179,6 +183,7 @@ func main() {
 		cropCacheMax: cropCacheMax,
 		cfg:          cfg,
 		cfgSet:       true,
+		imgCache:     imgCache,
 	}
 	if srv.admin().initialized() {
 		log.Printf("admin backend: /admin (login)")

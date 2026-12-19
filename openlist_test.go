@@ -367,7 +367,10 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 			ua, referer, acceptEncoding, proto)
 	}
 
-	// Range is forwarded and the partial response streamed back.
+	// The full fetch above populated the local disk cache, so a Range
+	// request is now served locally (206 + Content-Range) without
+	// another upstream fetch. Upstream Range forwarding itself is
+	// covered by TestCloudProxy403FallsBackToDownloadProxyAndCaches.
 	req := httptest.NewRequest(http.MethodGet, "/v1/image/"+id, nil)
 	req.Header.Set("Range", "bytes=0-3")
 	rec = httptest.NewRecorder()
@@ -377,11 +380,17 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 		t.Fatalf("range status %d body %q cr %q",
 			rec.Code, rec.Body.String(), rec.Header().Get("Content-Range"))
 	}
+	if rec.Header().Get("X-Cache") != "hit" {
+		t.Fatalf("range X-Cache %q, want hit", rec.Header().Get("X-Cache"))
+	}
 	mu.Lock()
 	rng := seenRange
 	mu.Unlock()
-	if rng != "bytes=0-3" {
-		t.Fatalf("forwarded Range %q", rng)
+	if rng != "" {
+		t.Fatalf("upstream saw Range %q, want none (served from cache)", rng)
+	}
+	if rawNew.Load() != 1 {
+		t.Fatalf("rawNew=%d, want 1 (no second upstream fetch)", rawNew.Load())
 	}
 	// The refreshed URL is cached now: no more fs/get calls.
 	if getCount.Load() != 2 {

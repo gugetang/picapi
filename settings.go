@@ -30,6 +30,8 @@ type storedSettings struct {
 	OpenListToken    *string `json:"openlist_token,omitempty"`
 	OpenListDir      *string `json:"openlist_dir,omitempty"`
 	OpenListRedirect *bool   `json:"openlist_redirect,omitempty"`
+	CacheEnabled     *bool   `json:"cache_enabled,omitempty"`
+	CacheMaxGB       *int    `json:"cache_max_gb,omitempty"`
 	SiteName         *string `json:"site_name,omitempty"`
 	Announcement     *string `json:"announcement,omitempty"`
 	AutoCrop         *bool   `json:"auto_crop,omitempty"`
@@ -54,11 +56,15 @@ type effectiveSettings struct {
 	// Default false: proxy-stream through this server, because some
 	// cloud CDNs (e.g. 115) reject hotlinked signed URLs with 403.
 	OpenListRedirect bool
-	SiteName         string
-	Announcement     string
-	AutoCrop         bool
-	RateLimit        string
-	RescanSec        int
+	// Local disk cache of cloud originals (see cache.go). Default on,
+	// 10GB cap with LRU eviction.
+	CacheEnabled bool
+	CacheMaxGB   int
+	SiteName     string
+	Announcement string
+	AutoCrop     bool
+	RateLimit    string
+	RescanSec    int
 	// AI image tagging (see ai.go). Provider is "openai" (OpenAI
 	// compatible chat completions) or "anthropic" (Claude Messages API).
 	AIEnabled     bool
@@ -107,6 +113,8 @@ func envSettings() effectiveSettings {
 		OpenListToken:    os.Getenv("OPENLIST_TOKEN"),
 		OpenListDir:      env("OPENLIST_DIR", "/"),
 		OpenListRedirect: os.Getenv("OPENLIST_REDIRECT") == "1" || os.Getenv("OPENLIST_REDIRECT") == "true",
+		CacheEnabled:     os.Getenv("CACHE_ENABLED") != "0" && os.Getenv("CACHE_ENABLED") != "false",
+		CacheMaxGB:       cacheMaxGBEnv(),
 		SiteName:         env("SITE_NAME", "Alilang 图片 API"),
 		Announcement:     env("SITE_ANNOUNCEMENT", ""),
 		AutoCrop:         os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
@@ -120,6 +128,14 @@ func envSettings() effectiveSettings {
 		AIConcurrency:    aiConcurrency,
 		AIDailyLimit:     aiDailyLimit,
 	}
+}
+
+func cacheMaxGBEnv() int {
+	n, _ := strconv.Atoi(os.Getenv("CACHE_MAX_GB"))
+	if n < 1 {
+		return defaultCacheMaxGB
+	}
+	return n
 }
 
 func settingsPath(dataDir string) string {
@@ -170,6 +186,12 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 	if st.OpenListRedirect != nil {
 		out.OpenListRedirect = *st.OpenListRedirect
 	}
+	if st.CacheEnabled != nil {
+		out.CacheEnabled = *st.CacheEnabled
+	}
+	if st.CacheMaxGB != nil {
+		out.CacheMaxGB = *st.CacheMaxGB
+	}
 	if st.SiteName != nil {
 		out.SiteName = *st.SiteName
 	}
@@ -218,6 +240,8 @@ func (e effectiveSettings) toStored() storedSettings {
 		OpenListToken:    &e.OpenListToken,
 		OpenListDir:      &e.OpenListDir,
 		OpenListRedirect: &e.OpenListRedirect,
+		CacheEnabled:     &e.CacheEnabled,
+		CacheMaxGB:       &e.CacheMaxGB,
 		SiteName:         &e.SiteName,
 		Announcement:     &e.Announcement,
 		AutoCrop:         &e.AutoCrop,
@@ -279,6 +303,9 @@ func (e effectiveSettings) validate() error {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("OpenList 地址无效，应为 http(s)://host 形式")
 		}
+	}
+	if e.CacheMaxGB < 1 || e.CacheMaxGB > 100000 {
+		return fmt.Errorf("缓存容量应在 1-100000 GB 之间")
 	}
 	if e.RescanSec < 5 || e.RescanSec > 86400 {
 		return fmt.Errorf("重扫间隔应在 5-86400 秒之间")
@@ -350,6 +377,9 @@ func (e *effectiveSettings) normalize() {
 		e.SiteName = "Alilang 图片 API"
 	}
 	e.RateLimit = strings.TrimSpace(e.RateLimit)
+	if e.CacheMaxGB < 1 {
+		e.CacheMaxGB = defaultCacheMaxGB
+	}
 	e.AIProvider = strings.ToLower(strings.TrimSpace(e.AIProvider))
 	if e.AIProvider == "" {
 		e.AIProvider = "openai"
@@ -381,6 +411,8 @@ func changedFields(old, new effectiveSettings) []string {
 	add("openlist_token", old.OpenListToken != new.OpenListToken)
 	add("openlist_dir", old.OpenListDir != new.OpenListDir)
 	add("openlist_redirect", old.OpenListRedirect != new.OpenListRedirect)
+	add("cache_enabled", old.CacheEnabled != new.CacheEnabled)
+	add("cache_max_gb", old.CacheMaxGB != new.CacheMaxGB)
 	add("site_name", old.SiteName != new.SiteName)
 	add("announcement", old.Announcement != new.Announcement)
 	add("auto_crop", old.AutoCrop != new.AutoCrop)

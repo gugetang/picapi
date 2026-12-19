@@ -43,6 +43,10 @@ type server struct {
 	limiter *rateLimiter
 	adminMu sync.Mutex
 	adminSt *adminState
+	// Local disk cache of cloud originals (see cache.go); lazy so
+	// tests constructing server directly get defaults.
+	cacheMu  sync.Mutex
+	imgCache *diskCache
 	// AI tagging background pass (see ai.go).
 	aiMu      sync.Mutex
 	aiRunning bool
@@ -82,6 +86,23 @@ func (s *server) cloudRedirectValue() bool {
 	s.cfgMu.RLock()
 	defer s.cfgMu.RUnlock()
 	return s.cfgSet && s.cfg.OpenListRedirect
+}
+
+// diskCache returns the cloud-original disk cache, creating it from
+// the current settings on first use and sharing it with the store
+// (dimension probing reads cached originals too).
+func (s *server) diskCache() *diskCache {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if s.imgCache == nil {
+		cfg := s.currentSettings()
+		s.imgCache = newDiskCache(filepath.Join(s.dataDir, "cache"),
+			cfg.CacheEnabled, cfg.CacheMaxGB)
+		if s.store != nil && s.store.imgCache == nil {
+			s.store.imgCache = s.imgCache
+		}
+	}
+	return s.imgCache
 }
 
 func (s *server) autoCropValue() bool {
@@ -318,6 +339,25 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		http.Redirect(w, r, raw, http.StatusFound)
 		return
 	}
+	// Local disk cache first: a previously fetched original is served
+	// from disk (Range/ETag via ServeContent) with no cloud round
+	// trip. Explicit ?redirect=1 / the redirect switch above still
+	// win, keeping their 302 semantics.
+	if f, meta, ok := s.diskCache().lookup(img); ok {
+		defer f.Close()
+		etag := fmt.Sprintf(`"%s-%d-%d"`, img.ID, meta.Size, meta.ModUnix)
+		h := w.Header()
+		h.Set("Content-Type", imageExts[img.Ext])
+		h.Set("Cache-Control", cache)
+		h.Set("ETag", etag)
+		h.Set("X-Cache", "hit")
+		if cache != "no-cache" && r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		http.ServeContent(w, r, img.ID+img.Ext, img.ModTime, f)
+		return
+	}
 	// Default: proxy-stream. fetchRaw sends the Python-urllib UA
 	// with no Referer and Accept-Encoding: identity (the 115 CDN
 	// 403s gzip requests); when the IP-bound raw_url signature is
@@ -358,8 +398,26 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	if lm := resp.Header.Get("Last-Modified"); lm != "" {
 		h.Set("Last-Modified", lm)
 	}
+	h.Set("X-Cache", "miss")
 	w.WriteHeader(resp.StatusCode)
-	_, _ = io.Copy(w, resp.Body)
+	// Tee a complete (non-Range) fetch into the disk cache while
+	// streaming to the client, so the next request for this image is
+	// served locally. Partial/range responses are never cached, and a
+	// client disconnect mid-stream discards the temp file.
+	var tmp *os.File
+	if resp.StatusCode == http.StatusOK && r.Header.Get("Range") == "" {
+		tmp = s.diskCache().tempFile(img)
+	}
+	if tmp == nil {
+		_, _ = io.Copy(w, resp.Body)
+		return
+	}
+	n, copyErr := io.Copy(io.MultiWriter(w, tmp), resp.Body)
+	if copyErr != nil || (resp.ContentLength > 0 && n != resp.ContentLength) {
+		s.diskCache().discard(tmp)
+		return
+	}
+	s.diskCache().commit(img, tmp, n)
 }
 
 func uaOrientation(ua string) string {

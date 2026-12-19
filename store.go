@@ -63,6 +63,8 @@ type Store struct {
 	probeMu sync.Mutex
 	probeWG sync.WaitGroup
 
+	imgCache *diskCache // local cache of cloud originals (see cache.go)
+
 	aiTags *aiTagCache // AI tag results (see ai.go)
 	aiOn   bool        // AI tag cache loaded via enableAITags
 

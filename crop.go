@@ -233,6 +233,11 @@ func (s *server) fetchOriginal(ctx context.Context, img *Image) ([]byte, error) 
 		defer f.Close()
 		return io.ReadAll(io.LimitReader(f, maxTransformBytes+1))
 	}
+	// Prefer the local disk cache: no cloud round trip for an image
+	// that was fetched before.
+	if data, ok := s.diskCache().readAll(img, maxTransformBytes); ok {
+		return data, nil
+	}
 	ol := s.openlistClient()
 	if ol == nil {
 		return nil, fmt.Errorf("cloud source unavailable")
@@ -245,7 +250,13 @@ func (s *server) fetchOriginal(ctx context.Context, img *Image) ([]byte, error) 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("cloud image fetch status %d", resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxTransformBytes+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxTransformBytes+1))
+	if err == nil {
+		// Populate the cache so later plain/crop requests are local.
+		// putBytes only stores complete files (size-checked).
+		s.diskCache().putBytes(img, data)
+	}
+	return data, err
 }
 
 // serveTransformed applies tr to img and writes the result. It returns

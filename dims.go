@@ -183,6 +183,12 @@ func (c *openListClient) fetchDims(ctx context.Context, img *Image) (int, int, e
 	if err != nil {
 		return 0, 0, err
 	}
+	return parseDimsHead(img, head)
+}
+
+// parseDimsHead parses dimensions from an image header prefix, whether
+// it came from a cloud Range fetch or the local disk cache.
+func parseDimsHead(img *Image, head []byte) (int, int, error) {
 	if img.Ext == ".webp" {
 		if w, h, ok := webpSize(bytes.NewReader(head)); ok {
 			return w, h, nil
@@ -248,6 +254,16 @@ func (s *Store) runDimProbes() {
 			go func() {
 				defer wg.Done()
 				for img := range jobs {
+					// Cached original first: parse its header locally
+					// instead of a cloud Range fetch.
+					if s.imgCache != nil {
+						if head, ok := s.imgCache.readHead(img, dimProbeBytes); ok {
+							if w, h, err := parseDimsHead(img, head); err == nil {
+								s.dims.set(img, w, h, false)
+								continue
+							}
+						}
+					}
 					ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 					w, h, err := s.openlist.fetchDims(ctx, img)
 					cancel()
