@@ -1,10 +1,10 @@
 package main
 
 import (
-	"log"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math/rand/v2"
 	"net/http"
 	"os"
@@ -291,8 +291,9 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		return
 	}
 	// Default: proxy-stream. fetchRaw sends the Python-urllib UA
-	// (the only one the 115 CDN accepts) with no Referer, and
-	// retries once with a refreshed signed URL on an upstream 403.
+	// with no Referer and Accept-Encoding: identity (the 115 CDN
+	// 403s gzip requests), and retries once with a refreshed
+	// signed URL on an upstream 403.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")

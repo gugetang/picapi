@@ -285,13 +285,14 @@ func TestOpenListTokenAuth(t *testing.T) {
 // TestCloudProxy403RetryRefreshesRawURL: the first signed URL is
 // rejected upstream with 403 (stale signature); the proxy must refresh
 // raw_url once (bypassing the cache) and succeed, sending the
-// Python-urllib UA (the only one the 115 CDN accepts) with no
-// Referer, and forwarding Range.
+// Python-urllib UA with no Referer and Accept-Encoding: identity
+// (the 115 CDN 403s gzip requests, which Go sends by default),
+// and forwarding Range.
 func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	var base string
 	var getCount, rawOld, rawNew atomic.Int32
 	var mu sync.Mutex
-	var seenUA, seenReferer, seenRange string
+	var seenUA, seenReferer, seenRange, seenAcceptEncoding string
 	mux := http.NewServeMux()
 	write := func(w http.ResponseWriter, data any) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "message": "ok", "data": data})
@@ -318,6 +319,7 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 		seenUA = r.Header.Get("User-Agent")
 		seenReferer = r.Header.Get("Referer")
 		seenRange = r.Header.Get("Range")
+		seenAcceptEncoding = r.Header.Get("Accept-Encoding")
 		mu.Unlock()
 		if r.URL.Query().Get("sign") != "new" {
 			rawOld.Add(1)
@@ -353,10 +355,11 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 			getCount.Load(), rawOld.Load(), rawNew.Load())
 	}
 	mu.Lock()
-	ua, referer := seenUA, seenReferer
+	ua, referer, acceptEncoding := seenUA, seenReferer, seenAcceptEncoding
 	mu.Unlock()
-	if ua != "Python-urllib/3.13" || referer != "" {
-		t.Fatalf("upstream headers UA=%q Referer=%q, want Python-urllib/3.13 and no Referer", ua, referer)
+	if ua != "Python-urllib/3.13" || referer != "" || acceptEncoding != "identity" {
+		t.Fatalf("upstream headers UA=%q Referer=%q Accept-Encoding=%q, want Python-urllib/3.13, no Referer, identity",
+			ua, referer, acceptEncoding)
 	}
 
 	// Range is forwarded and the partial response streamed back.

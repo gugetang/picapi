@@ -54,10 +54,16 @@ func newOpenListClient(cfg openListConfig) *openListClient {
 		cfg.Dir = "/" + cfg.Dir
 	}
 	cfg.Dir = path.Clean(cfg.Dir)
+	// DisableCompression: Go's transport otherwise adds
+	// Accept-Encoding: gzip automatically, and the 115 CDN answers
+	// 403 to any request carrying it (measured). Signed image URLs
+	// must be fetched uncompressed.
+	rawTransport := http.DefaultTransport.(*http.Transport).Clone()
+	rawTransport.DisableCompression = true
 	return &openListClient{
 		cfg:      cfg,
 		http:     &http.Client{Timeout: 30 * time.Second},
-		rawHTTP:  &http.Client{},
+		rawHTTP:  &http.Client{Transport: rawTransport},
 		rawCache: map[string]rawEntry{},
 	}
 }
@@ -286,10 +292,12 @@ func (c *openListClient) rawURLMode(ctx context.Context, remotePath string, forc
 
 // fetchRaw GETs the signed URL for remotePath server-side (proxy
 // streaming / processing), forwarding the client's Range header when
-// given. It sends User-Agent: Python-urllib/3.13 and no Referer:
-// measured against the 115 CDN, that is the only UA the signed
-// raw_url accepts — the default Go UA, curl, wget, and browser UAs
-// all get 403. On an upstream 403 — stale signature — it refreshes
+// given. It sends User-Agent: Python-urllib/3.13, no Referer, and
+// Accept-Encoding: identity. Measured against the 115 CDN: any
+// request carrying Accept-Encoding: gzip (which Go adds by default)
+// gets 403, so compression is disabled on rawHTTP and identity is
+// set explicitly here as a second guard. On an upstream 403 — stale
+// signature — it refreshes
 // the signed URL once (bypassing the cache) and retries.
 // The caller owns resp.Body and must close it. A non-2xx final status
 // is returned as-is for the caller to map to an error.
@@ -304,6 +312,7 @@ func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader s
 			return nil, err
 		}
 		req.Header.Set("User-Agent", "Python-urllib/3.13")
+		req.Header.Set("Accept-Encoding", "identity")
 		if rangeHeader != "" {
 			req.Header.Set("Range", rangeHeader)
 		}
