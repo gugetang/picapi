@@ -42,8 +42,15 @@ type openListClient struct {
 }
 
 type rawEntry struct {
-	url string
-	exp time.Time
+	url  string
+	sign string // OpenList download sign from fs/get, for the /d proxy
+	exp  time.Time
+	// useProxy marks files whose raw_url is rejected when fetched
+	// directly (the 115 signature is bound to the IP that obtained
+	// it, so a container fetching it gets 403 invalid signature).
+	// Such files go straight through OpenList's /d proxy instead of
+	// paying a doomed raw_url attempt on every request.
+	useProxy bool
 }
 
 func newOpenListClient(cfg openListConfig) *openListClient {
@@ -252,88 +259,224 @@ func (c *openListClient) scanImages(ctx context.Context) ([]*Image, error) {
 
 // rawURL resolves a remote file to its direct download URL via /api/fs/get,
 // cached until shortly before the signed URL expires (15 minutes at most,
-// earlier when the signature carries an expiry timestamp).
+// earlier when the signature carries an expiry timestamp). This is the
+// redirect-mode URL; it is returned unchanged even for files marked
+// useProxy (that mark only steers server-side proxy fetching).
 func (c *openListClient) rawURL(ctx context.Context, remotePath string) (string, error) {
-	return c.rawURLMode(ctx, remotePath, false)
+	entry, _, err := c.rawEntryMode(ctx, remotePath, false)
+	if err != nil {
+		return "", err
+	}
+	return entry.url, nil
 }
 
-// rawURLMode is rawURL with an option to bypass (and replace) the cache,
-// used to recover when a cached signed URL is rejected upstream (403).
-func (c *openListClient) rawURLMode(ctx context.Context, remotePath string, force bool) (string, error) {
+// rawEntryMode returns the cached fs/get result (raw_url + sign) for a
+// file, fetching it via /api/fs/get when missing/expired or when force
+// bypasses the cache. The bool reports whether the entry came from cache.
+func (c *openListClient) rawEntryMode(ctx context.Context, remotePath string, force bool) (rawEntry, bool, error) {
 	if !force {
 		c.rawMu.Lock()
 		if e, ok := c.rawCache[remotePath]; ok && time.Now().Before(e.exp) {
 			c.rawMu.Unlock()
-			return e.url, nil
+			return e, true, nil
 		}
 		c.rawMu.Unlock()
 	}
 
 	var data struct {
 		RawURL string `json:"raw_url"`
+		Sign   string `json:"sign"`
 	}
 	body := map[string]any{"path": remotePath, "password": ""}
 	if err := c.do(ctx, "/api/fs/get", body, &data); err != nil {
-		return "", err
+		return rawEntry{}, false, err
 	}
 	if data.RawURL == "" {
-		return "", fmt.Errorf("openlist: empty raw_url for %s", remotePath)
+		return rawEntry{}, false, fmt.Errorf("openlist: empty raw_url for %s", remotePath)
 	}
+	entry := rawEntry{
+		url:  data.RawURL,
+		sign: data.Sign,
+		exp:  signExpiry(data.Sign, data.RawURL),
+	}
+	c.rawMu.Lock()
+	// A forced refresh replaces url/sign but keeps a useProxy mark:
+	// the file is known to reject direct fetching regardless of which
+	// fresh signature it carries.
+	if old, ok := c.rawCache[remotePath]; ok && old.useProxy {
+		entry.useProxy = true
+	}
+	c.rawCache[remotePath] = entry
+	c.rawMu.Unlock()
+	return entry, false, nil
+}
+
+// signExpiry caps the cache lifetime at 15 minutes, or just before the
+// signature's own expiry timestamp ("hash:unix") when it carries one.
+// The OpenList sign is preferred; the raw_url's sign query is a fallback
+// for instances that do not return a separate sign field.
+func signExpiry(sign, rawURL string) time.Time {
 	exp := time.Now().Add(15 * time.Minute)
-	if u, err := url.Parse(data.RawURL); err == nil {
-		if sign := u.Query().Get("sign"); sign != "" {
-			if i := strings.LastIndex(sign, ":"); i >= 0 {
-				if ts, err := strconv.ParseInt(sign[i+1:], 10, 64); err == nil && ts > 0 {
-					if signExp := time.Unix(ts, 0).Add(-time.Minute); signExp.Before(exp) {
-						exp = signExp
-					}
+	candidates := []string{sign}
+	if u, err := url.Parse(rawURL); err == nil {
+		candidates = append(candidates, u.Query().Get("sign"))
+	}
+	for _, s := range candidates {
+		if i := strings.LastIndex(s, ":"); i >= 0 {
+			if ts, err := strconv.ParseInt(s[i+1:], 10, 64); err == nil && ts > 0 {
+				if signExp := time.Unix(ts, 0).Add(-time.Minute); signExp.Before(exp) {
+					exp = signExp
 				}
 			}
 		}
 	}
-	c.rawMu.Lock()
-	c.rawCache[remotePath] = rawEntry{url: data.RawURL, exp: exp}
-	c.rawMu.Unlock()
-	return data.RawURL, nil
+	return exp
 }
 
-// fetchRaw GETs the signed URL for remotePath server-side (proxy
-// streaming / processing), forwarding the client's Range header when
-// given. It sends User-Agent: Python-urllib/3.13, no Referer, and
-// Accept-Encoding: identity. Measured against the 115 CDN: any
-// request carrying Accept-Encoding: gzip (which Go adds by default)
-// gets 403, so compression is disabled on rawHTTP and identity is
-// set explicitly here as a second guard. On an upstream 403 — stale
-// signature — it refreshes
-// the signed URL once (bypassing the cache) and retries.
-// The caller owns resp.Body and must close it. A non-2xx final status
-// is returned as-is for the caller to map to an error.
+// downloadProxyURL builds OpenList's proxied-download URL for a file:
+// {base}/d<path>?sign=<sign>. Path segments are escaped individually so
+// spaces, '#' and non-ASCII names survive; '/' separators stay literal.
+func (c *openListClient) downloadProxyURL(remotePath, sign string) string {
+	parts := strings.Split(strings.Trim(remotePath, "/"), "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	u := c.cfg.BaseURL + "/d/" + strings.Join(parts, "/")
+	if sign != "" {
+		u += "?sign=" + url.QueryEscape(sign)
+	}
+	return u
+}
+
+// markUseProxy records that direct raw_url fetching is rejected for this
+// file, so later fetches go straight to the /d proxy.
+func (c *openListClient) markUseProxy(remotePath string) {
+	c.rawMu.Lock()
+	if e, ok := c.rawCache[remotePath]; ok {
+		e.useProxy = true
+		c.rawCache[remotePath] = e
+	}
+	c.rawMu.Unlock()
+}
+
+// fetchURL GETs one signed/proxy URL server-side, forwarding the client's
+// Range header when given. It sends User-Agent: Python-urllib/3.13, no
+// Referer, and Accept-Encoding: identity over HTTP/1.1 (rawHTTP):
+// measured against the 115 CDN, requests carrying Accept-Encoding: gzip
+// (which Go adds by default) get 403. The caller owns resp.Body.
+func (c *openListClient) fetchURL(ctx context.Context, u, rangeHeader string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Python-urllib/3.13")
+	req.Header.Set("Accept-Encoding", "identity")
+	if rangeHeader != "" {
+		req.Header.Set("Range", rangeHeader)
+	}
+	return c.rawHTTP.Do(req)
+}
+
+func drainClose(resp *http.Response) {
+	// Drain a little so the connection can be reused.
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	resp.Body.Close()
+}
+
+func fetchOK(resp *http.Response) bool {
+	return resp.StatusCode == http.StatusOK ||
+		resp.StatusCode == http.StatusPartialContent
+}
+
+// fetchRaw fetches a cloud file server-side (proxy streaming /
+// processing), forwarding the client's Range header when given.
+//
+// It tries the signed raw_url first. Some cloud drives (115) bind that
+// signature to the IP that obtained it, so fetching it from this server
+// is rejected with 403 invalid signature even though the same URL works
+// for the requester. On a 403 it falls back to OpenList's own proxied
+// download, /d<path>?sign=<sign> (slower, but OpenList fetches upstream
+// itself), and on success marks the file useProxy so later fetches skip
+// the doomed raw_url attempt and go straight to /d. If the /d attempt
+// also 403s with a cached (possibly expired) sign, the sign is refreshed
+// via fs/get and /d retried once. Instances returning no sign field keep
+// the older recovery: refresh raw_url once and retry it.
+//
+// The caller owns resp.Body and must close it. A non-2xx final status is
+// returned as-is for the caller to map to an error.
 func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader string) (*http.Response, error) {
-	for attempt := 0; ; attempt++ {
-		raw, err := c.rawURLMode(ctx, remotePath, attempt > 0)
+	entry, cached, err := c.rawEntryMode(ctx, remotePath, false)
+	if err != nil {
+		return nil, err
+	}
+
+	if entry.useProxy {
+		resp, err := c.fetchURL(ctx, c.downloadProxyURL(remotePath, entry.sign), rangeHeader)
+		if err != nil || resp.StatusCode != http.StatusForbidden {
+			return resp, err
+		}
+		drainClose(resp)
+		// Cached sign may have expired: refresh it and retry /d once.
+		fresh, _, err := c.rawEntryMode(ctx, remotePath, true)
 		if err != nil {
 			return nil, err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+		if fresh.sign == "" {
+			return c.fetchURL(ctx, fresh.url, rangeHeader)
+		}
+		resp, err = c.fetchURL(ctx, c.downloadProxyURL(remotePath, fresh.sign), rangeHeader)
+		if err == nil && fetchOK(resp) {
+			c.markUseProxy(remotePath)
+		}
+		return resp, err
+	}
+
+	resp, err := c.fetchURL(ctx, entry.url, rangeHeader)
+	if err != nil || resp.StatusCode != http.StatusForbidden {
+		return resp, err
+	}
+	drainClose(resp)
+
+	if entry.sign == "" {
+		// No OpenList sign to proxy with: refresh raw_url once
+		// (stale-signature recovery) and retry it. If the refreshed
+		// entry does carry a sign and still 403s, fall through to /d.
+		fresh, _, err := c.rawEntryMode(ctx, remotePath, true)
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "Python-urllib/3.13")
-		req.Header.Set("Accept-Encoding", "identity")
-		if rangeHeader != "" {
-			req.Header.Set("Range", rangeHeader)
+		resp, err = c.fetchURL(ctx, fresh.url, rangeHeader)
+		if err != nil || resp.StatusCode != http.StatusForbidden || fresh.sign == "" {
+			return resp, err
 		}
-		resp, err := c.rawHTTP.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		if resp.StatusCode == http.StatusForbidden && attempt == 0 {
-			// Drain a little so the connection can be reused, then
-			// retry once with a freshly signed URL.
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-			resp.Body.Close()
-			continue
-		}
+		drainClose(resp)
+		entry, cached = fresh, false
+	}
+
+	resp, err = c.fetchURL(ctx, c.downloadProxyURL(remotePath, entry.sign), rangeHeader)
+	if err != nil {
+		return nil, err
+	}
+	if fetchOK(resp) {
+		c.markUseProxy(remotePath)
 		return resp, nil
 	}
+	if resp.StatusCode != http.StatusForbidden || !cached {
+		return resp, nil
+	}
+	drainClose(resp)
+	// The cached sign may have expired before the raw_url did:
+	// refresh it and retry /d once.
+	fresh, _, err := c.rawEntryMode(ctx, remotePath, true)
+	if err != nil {
+		return nil, err
+	}
+	if fresh.sign == "" {
+		return c.fetchURL(ctx, fresh.url, rangeHeader)
+	}
+	resp, err = c.fetchURL(ctx, c.downloadProxyURL(remotePath, fresh.sign), rangeHeader)
+	if err == nil && fetchOK(resp) {
+		c.markUseProxy(remotePath)
+	}
+	return resp, err
 }

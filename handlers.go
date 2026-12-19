@@ -292,8 +292,9 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	}
 	// Default: proxy-stream. fetchRaw sends the Python-urllib UA
 	// with no Referer and Accept-Encoding: identity (the 115 CDN
-	// 403s gzip requests), and retries once with a refreshed
-	// signed URL on an upstream 403.
+	// 403s gzip requests); when the IP-bound raw_url signature is
+	// rejected with 403 it falls back to OpenList's /d proxy and
+	// remembers to use it directly for that file.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")
@@ -301,7 +302,8 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		b,_:=io.ReadAll(io.LimitReader(resp.Body,512)); log.Printf("cloud fetch %s upstream %d body %q", img.RemotePath, resp.StatusCode, string(b))
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		log.Printf("cloud fetch %s upstream %d body %q", img.RemotePath, resp.StatusCode, string(b))
 		writeErr(w, http.StatusBadGateway, "cloud image fetch failed")
 		return
 	}

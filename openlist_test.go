@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -399,5 +401,119 @@ func TestRawTransportForcesHTTP1(t *testing.T) {
 	}
 	if !tr.DisableCompression {
 		t.Fatal("DisableCompression must stay true")
+	}
+}
+
+// TestCloudProxy403FallsBackToDownloadProxyAndCaches: the raw_url
+// signature is bound to the IP that obtained it, so fetching it from
+// this server gets 403 invalid signature. fetchRaw must fall back to
+// OpenList's /d<path>?sign=<sign> proxy (segment-escaped path, Range
+// forwarded, identity + Python-urllib UA over HTTP/1.1), and after that
+// success go straight to /d without another doomed raw_url attempt.
+// Redirect mode (rawURL) still returns the raw_url unchanged.
+func TestCloudProxy403FallsBackToDownloadProxyAndCaches(t *testing.T) {
+	var base string
+	var getCount, rawCount, dCount atomic.Int32
+	var mu sync.Mutex
+	var dURI, dPath, dSign, dUA, dReferer, dRange, dAcceptEncoding, dProto string
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/fs/get", func(w http.ResponseWriter, r *http.Request) {
+		getCount.Add(1)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 200, "message": "ok",
+			"data": map[string]any{
+				"raw_url": base + "/raw/a.jpg?t=1&k=secret",
+				"sign":    "sig+value:9999999999",
+			},
+		})
+	})
+	mux.HandleFunc("GET /raw/", func(w http.ResponseWriter, r *http.Request) {
+		rawCount.Add(1)
+		http.Error(w, "invalid signature", http.StatusForbidden)
+	})
+	mux.HandleFunc("GET /d/", func(w http.ResponseWriter, r *http.Request) {
+		dCount.Add(1)
+		mu.Lock()
+		dURI = r.RequestURI
+		dPath = r.URL.Path
+		dSign = r.URL.Query().Get("sign")
+		dUA = r.Header.Get("User-Agent")
+		dReferer = r.Header.Get("Referer")
+		dRange = r.Header.Get("Range")
+		dAcceptEncoding = r.Header.Get("Accept-Encoding")
+		dProto = r.Proto
+		mu.Unlock()
+		w.Header().Set("Content-Type", "image/jpeg")
+		http.ServeContent(w, r, "a.jpg", time.Unix(1700000000, 0),
+			strings.NewReader("JPEGDATA"))
+	})
+	olSrv := httptest.NewServer(mux)
+	t.Cleanup(olSrv.Close)
+	base = olSrv.URL
+
+	client := newOpenListClient(openListConfig{BaseURL: olSrv.URL, Token: "tok", Dir: "/Images"})
+	ctx := context.Background()
+	remotePath := "/Images/beauty 写真/a #1.jpg"
+
+	// First fetch: raw_url 403 -> /d proxy, Range forwarded (206).
+	resp, err := client.fetchRaw(ctx, remotePath, "bytes=0-3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent || string(body) != "JPEG" {
+		t.Fatalf("fallback status %d body %q, want 206 JPEG", resp.StatusCode, body)
+	}
+	if getCount.Load() != 1 || rawCount.Load() != 1 || dCount.Load() != 1 {
+		t.Fatalf("fs/get=%d raw=%d /d=%d, want 1/1/1",
+			getCount.Load(), rawCount.Load(), dCount.Load())
+	}
+	mu.Lock()
+	uri, p, sign, ua, referer, rng, ae, proto :=
+		dURI, dPath, dSign, dUA, dReferer, dRange, dAcceptEncoding, dProto
+	mu.Unlock()
+	if p != "/d/Images/beauty 写真/a #1.jpg" {
+		t.Fatalf("/d decoded path %q", p)
+	}
+	if !strings.HasPrefix(uri, "/d/Images/beauty%20%E5%86%99%E7%9C%9F/a%20%231.jpg?sign=") {
+		t.Fatalf("/d request URI %q, want segment-escaped path", uri)
+	}
+	if sign != "sig+value:9999999999" {
+		t.Fatalf("/d sign %q", sign)
+	}
+	if ua != "Python-urllib/3.13" || referer != "" || ae != "identity" ||
+		proto != "HTTP/1.1" || rng != "bytes=0-3" {
+		t.Fatalf("/d UA=%q Referer=%q Accept-Encoding=%q Proto=%q Range=%q",
+			ua, referer, ae, proto, rng)
+	}
+
+	// Second fetch: cached useProxy mark -> straight to /d, no raw
+	// attempt and no extra fs/get.
+	resp, err = client.fetchRaw(ctx, remotePath, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(body) != "JPEGDATA" {
+		t.Fatalf("cached /d status %d body %q, want 200 JPEGDATA", resp.StatusCode, body)
+	}
+	if getCount.Load() != 1 || rawCount.Load() != 1 || dCount.Load() != 2 {
+		t.Fatalf("after cache fs/get=%d raw=%d /d=%d, want 1/1/2",
+			getCount.Load(), rawCount.Load(), dCount.Load())
+	}
+
+	// Redirect mode is unchanged: rawURL still returns the raw_url.
+	raw, err := client.rawURL(ctx, remotePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw != base+"/raw/a.jpg?t=1&k=secret" {
+		t.Fatalf("rawURL %q, want unchanged raw_url", raw)
+	}
+	if getCount.Load() != 1 || rawCount.Load() != 1 || dCount.Load() != 2 {
+		t.Fatalf("rawURL touched network: fs/get=%d raw=%d /d=%d, want 1/1/2",
+			getCount.Load(), rawCount.Load(), dCount.Load())
 	}
 }
