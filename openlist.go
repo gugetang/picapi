@@ -284,26 +284,13 @@ func (c *openListClient) rawURLMode(ctx context.Context, remotePath string, forc
 	return data.RawURL, nil
 }
 
-// Browser-like headers for signed-URL fetches. Some cloud CDNs (115 in
-// particular) hotlink-protect their signed URLs: a browser following a
-// 302 from this site gets 403, while a server-side fetch that looks
-// like it came from the OpenList instance itself succeeds. The
-// Referer points at the OpenList origin, like its own web preview.
-const cloudFetchUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-	"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-
-func (c *openListClient) setCloudFetchHeaders(req *http.Request) {
-	req.Header.Set("User-Agent", cloudFetchUA)
-	req.Header.Set("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-	if c.cfg.BaseURL != "" {
-		req.Header.Set("Referer", c.cfg.BaseURL+"/")
-	}
-}
-
 // fetchRaw GETs the signed URL for remotePath server-side (proxy
 // streaming / processing), forwarding the client's Range header when
-// given. On an upstream 403 — stale signature or hotlink check — it
-// refreshes the signed URL once (bypassing the cache) and retries.
+// given. It deliberately sends no browser-like User-Agent or Referer:
+// measured against the 115 CDN, the signed raw_url returns 200 for a
+// plain request (default Go UA) but 403 when a browser UA + Referer
+// are attached. On an upstream 403 — stale signature — it refreshes
+// the signed URL once (bypassing the cache) and retries.
 // The caller owns resp.Body and must close it. A non-2xx final status
 // is returned as-is for the caller to map to an error.
 func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader string) (*http.Response, error) {
@@ -316,7 +303,6 @@ func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader s
 		if err != nil {
 			return nil, err
 		}
-		c.setCloudFetchHeaders(req)
 		if rangeHeader != "" {
 			req.Header.Set("Range", rangeHeader)
 		}

@@ -289,8 +289,8 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		http.Redirect(w, r, raw, http.StatusFound)
 		return
 	}
-	// Default: proxy-stream. fetchRaw sends browser-like UA/Referer
-	// headers (hotlink-protected CDNs 403 otherwise) and retries once
+	// Default: proxy-stream. fetchRaw sends no browser UA/Referer
+	// (the 115 CDN 403s signed URLs that carry them) and retries once
 	// with a refreshed signed URL on an upstream 403.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
