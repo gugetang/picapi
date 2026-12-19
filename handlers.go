@@ -39,6 +39,10 @@ type server struct {
 	limiter *rateLimiter
 	adminMu sync.Mutex
 	adminSt *adminState
+	// AI tagging background pass (see ai.go).
+	aiMu      sync.Mutex
+	aiRunning bool
+	aiWG      sync.WaitGroup
 }
 
 // openlistClient returns the cloud client currently in effect; it can
@@ -191,7 +195,8 @@ func imageMeta(img *Image) map[string]any {
 		"id": img.ID, "url": "/v1/image/" + img.ID,
 		"width": img.Width, "height": img.Height,
 		"orientation": img.Orientation, "size": img.Size,
-		"category": img.Category, "tags": img.Tags, "source": img.Source,
+		"category": img.Category, "tags": img.Tags, "ai_tags": img.AITags,
+		"source": img.Source,
 		"gallery": map[string]any{
 			"id": img.GalleryID, "title": img.GalleryName, "path": img.GalleryPath,
 			"category": img.Category,
@@ -709,6 +714,7 @@ func (s *server) handleSiteConfig(w http.ResponseWriter, r *http.Request) {
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
 		},
+		"ai": s.aiProgress(),
 	})
 }
 

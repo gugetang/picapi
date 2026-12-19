@@ -16,7 +16,7 @@ a{color:var(--accent);text-decoration:none}
 label{display:block;margin:14px 0 4px;font-size:14px;font-weight:600}
 label:first-child{margin-top:0}
 .hint{color:var(--muted);font-size:13px;font-weight:400}
-input[type=text],input[type=password],input[type=number],textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
 .row{display:flex;gap:8px}.row input{flex:1}
 button{font:inherit;padding:7px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -83,6 +83,28 @@ button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
     <label>云盘图片路径 <span class="hint">挂载云盘下的图片根目录</span></label>
     <div class="row"><input type="text" id="olDir" placeholder="/115Drive/Images"><button id="browseCloudBtn" type="button">浏览…</button></div>
     <div class="browse" id="cloudBrowse"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">AI 自动识别打标签</h2>
+    <label class="check"><input type="checkbox" id="aiEnabled"> 启用 AI 识别（后台逐张识别，标签与文件夹标签合并）</label>
+    <label>提供商</label>
+    <select id="aiProvider">
+      <option value="openai">OpenAI 兼容接口</option>
+      <option value="anthropic">Anthropic Claude</option>
+    </select>
+    <label>接口地址 <span class="hint">留空用默认：OpenAI https://api.openai.com/v1，Claude https://api.anthropic.com</span></label>
+    <input type="text" id="aiBaseUrl" placeholder="留空用默认地址">
+    <label>API Key <span class="hint" id="aiKeyHint">未设置则不识别</span></label>
+    <input type="password" id="aiApiKey" placeholder="留空不修改" autocomplete="off">
+    <label class="check"><input type="checkbox" id="clearAiKey"> 清除已保存的 API Key</label>
+    <label>模型 <span class="hint">留空用默认：gpt-4o-mini / claude-haiku-4-5</span></label>
+    <input type="text" id="aiModel" placeholder="留空用默认模型">
+    <label>并发 <span class="hint">1-16，默认 2</span></label>
+    <input type="number" id="aiConcurrency" min="1" max="16">
+    <label>单日上限 <span class="hint">每天最多调用次数，0 不限；防成本失控</span></label>
+    <input type="number" id="aiDailyLimit" min="0">
+    <div class="stats" id="aiProgress"></div>
   </div>
 
   <div class="card">
@@ -153,6 +175,18 @@ async function loadSettings(){
   $('autoCrop').checked=!!s.auto_crop;
   $('rateLimit').value=s.rate_limit||'';
   $('rescanSec').value=s.rescan_sec||60;
+  $('aiEnabled').checked=!!s.ai_enabled;
+  $('aiProvider').value=s.ai_provider||'openai';
+  $('aiBaseUrl').value=s.ai_base_url||'';
+  $('aiApiKey').value='';$('clearAiKey').checked=false;
+  $('aiKeyHint').textContent=s.ai_api_key_set?'已设置，留空不修改':'未设置则不识别';
+  $('aiModel').value=s.ai_model||'';
+  $('aiConcurrency').value=s.ai_concurrency||2;
+  $('aiDailyLimit').value=s.ai_daily_limit||0;
+  const ai=data.ai||{};
+  $('aiProgress').textContent=ai.enabled
+    ?`识别进度：已识别 ${ai.tagged||0} / 共 ${ai.total||0} · 待识别 ${ai.pending||0} · 失败 ${ai.failed||0} · 今日调用 ${ai.today||0}${ai.daily_limit?(' / 上限 '+ai.daily_limit):''}`
+    :'AI 识别未启用';
   const st=data.stats||{};
   $('statsLine').textContent=`当前索引：图片 ${st.images||0} · 图集 ${st.galleries||0} · 分类 ${st.categories||0} · 标签 ${st.tags||0}`;
 }
@@ -180,7 +214,12 @@ $('saveBtn').onclick=async()=>{
     clear_password:$('clearPass').checked,openlist_dir:$('olDir').value,
     site_name:$('siteName').value,announcement:$('announcement').value,
     auto_crop:$('autoCrop').checked,rate_limit:$('rateLimit').value,
-    rescan_sec:parseInt($('rescanSec').value,10)||60
+    rescan_sec:parseInt($('rescanSec').value,10)||60,
+    ai_enabled:$('aiEnabled').checked,ai_provider:$('aiProvider').value,
+    ai_base_url:$('aiBaseUrl').value,ai_api_key:$('aiApiKey').value,
+    clear_ai_key:$('clearAiKey').checked,ai_model:$('aiModel').value,
+    ai_concurrency:parseInt($('aiConcurrency').value,10)||2,
+    ai_daily_limit:parseInt($('aiDailyLimit').value,10)||0
   };
   const {status,data}=await api('POST','/admin/api/settings',body);
   if(status!==200){tip('saveTip',data.error||'保存失败');return;}

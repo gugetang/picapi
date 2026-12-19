@@ -12,6 +12,7 @@
 - 定时重扫图片目录，新图自动收录；单 IP 限流
 - 图片源可二选一或并存：本地目录，或通过 OpenList 读取云盘文件（也可两者合并）
 - 管理后端 `/admin`：首次部署注册管理员账号，在页面里指定本地图片路径与云盘挂载路径，保存即重扫生效
+- AI 自动识别打标签（可选）：接 OpenAI 兼容接口或 Anthropic Claude，后台逐张识别，标签与文件夹标签合并
 
 ## 图片目录结构
 
@@ -229,6 +230,13 @@ pic.example.com {
 | `CROP_CACHE_MAX` | `128` | 裁剪/缩放结果内存 LRU 缓存条数，`0` 禁用 |
 | `ADMIN_PASSWORD` | 空 | 可选恢复密码：设置后可用它登录 `/admin`（任意用户名）并在设置页重置管理员密码；不设置不影响首次注册 |
 | `BROWSE_ROOT` | `/` | 管理后端本地路径浏览的允许根目录，浏览与点选不能超出此目录 |
+| `AI_ENABLED` | `0` | 设为 `1` 启用 AI 自动识别打标签（还需 `AI_API_KEY`，见「AI 自动识别」） |
+| `AI_PROVIDER` | `openai` | AI 提供商：`openai`（OpenAI 兼容接口）或 `anthropic`（Claude Messages API） |
+| `AI_BASE_URL` | 按提供商 | 接口地址；openai 默认 `https://api.openai.com/v1`，anthropic 默认 `https://api.anthropic.com` |
+| `AI_API_KEY` | 空 | AI 接口 Key，未填不识别；也可在 `/admin` 设置页填写 |
+| `AI_MODEL` | 按提供商 | 模型名；openai 默认 `gpt-4o-mini`，anthropic 默认 `claude-haiku-4-5` |
+| `AI_CONCURRENCY` | `2` | AI 识别并发（1-16） |
+| `AI_DAILY_LIMIT` | `0` | AI 单日调用上限，`0` 不限；防成本失控 |
 
 ## 管理后端（/admin）
 
@@ -245,6 +253,8 @@ pic.example.com {
 - **OpenList 云盘**：地址、Token 或账号密码、云盘图片路径（可点「浏览…」
   按云盘文件夹点选，未保存的地址/凭证也可先浏览再保存）。
 - 站点名、公告、按设备自动裁剪开关、单 IP 限流、重扫间隔。
+- AI 自动识别：开关、提供商（OpenAI 兼容 / Anthropic Claude）、接口地址、
+  API Key（不回显）、模型、并发、单日上限，并显示识别进度。
 - 修改管理员密码。
 
 设置持久化到 `DATA_DIR/settings.json`（0600，原子写入），优先级：
@@ -288,6 +298,56 @@ services:
 ```
 
 token / 密码只从环境变量读取，不写入日志、不下发前端。
+
+## AI 自动识别打标签
+
+可选功能，默认关闭。启用后后台逐张把图片（先缩到长边 512 再发，云盘图
+代理抓取后同样处理）送视觉模型识别，返回的标签与文件夹标签合并进索引：
+`/v1/tags`、`/api/beauty` 这类英文后缀、标签筛选都包含 AI 标签，图片
+meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也就是说
+不用手动建「美女」文件夹，AI 认出的美女图 `/api/beauty` 一样能出。
+
+识别时模型从预置标签表选 1-5 个（与英文后缀别名表对应：美女、风景、
+天空、人物、写真、动漫、壁纸、自然、城市、动物、美食、汽车、游戏、
+电影、明星、模特、JK、Cosplay、日本、韩国、海洋、山、花、雪、夜景、
+街景、建筑、旅行、摄影、插画、二次元、萌宠、猫、狗、女孩、男孩、
+情侣、婚纱、汉服、旗袍、泳装、制服、校服、萝莉、御姐、帅哥、肌肉、
+健身、运动、音乐、舞蹈、绘画、书法、科技、太空、星空、日落、日出、
+森林、沙漠、湖泊、河流、瀑布、岛屿、乡村、古镇、寺庙、教堂、桥梁、
+火车、飞机、摩托、咖啡、茶、酒、甜点、水果、蔬菜），还可补充最多
+2 个自由标签。结果存 `DATA_DIR/ai-tags.json`（按路径 + 大小 + 修改
+时间），重启、重扫不重复识别，只有新图或改过的图才识别；失败最多
+重试 3 次（间隔退避）。识别进度（已识别 / 总数 / 待识别 / 失败 /
+今日调用）在 `/admin` 设置页和 `/v1/site-config` 的 `ai` 字段可见。
+
+两种接法，env 或 `/admin` 设置页配置均可（UI 设置优先）：
+
+**接法一：OpenAI 兼容接口**（OpenAI 官方及各类兼容网关）
+
+```bash
+AI_ENABLED=1
+AI_PROVIDER=openai
+AI_BASE_URL=https://api.openai.com/v1   # 兼容网关填到其 /v1 为止
+AI_API_KEY=sk-...
+AI_MODEL=gpt-4o-mini                    # 可换任意支持看图的模型
+```
+
+**接法二：Anthropic Claude**（Messages API）
+
+```bash
+AI_ENABLED=1
+AI_PROVIDER=anthropic
+AI_BASE_URL=https://api.anthropic.com   # 可留空用默认
+AI_API_KEY=sk-ant-...
+AI_MODEL=claude-haiku-4-5               # 可换其他 Claude 模型
+```
+
+成本提示：每张图一次调用，图片已缩到 512 长边，单次输入量很小；
+用 `gpt-4o-mini` / `claude-haiku-4-5` 这类小模型，千张图通常只要
+几毛到几元（以服务商定价为准）。图库很大时建议先设 `AI_DAILY_LIMIT`
+（如每天 500 张）分批识别，避免一次跑出大账单；开关关闭或 Key 未填
+时完全不调用。webp 原图直发（标准库无法解码缩放），avif 本地图跳过
+并标记，云盘 avif 发直链给模型。
 
 ## 接口
 

@@ -35,6 +35,13 @@ type storedSettings struct {
 	AutoCrop         *bool   `json:"auto_crop,omitempty"`
 	RateLimit        *string `json:"rate_limit,omitempty"`
 	RescanSec        *int    `json:"rescan_sec,omitempty"`
+	AIEnabled        *bool   `json:"ai_enabled,omitempty"`
+	AIProvider       *string `json:"ai_provider,omitempty"`
+	AIBaseURL        *string `json:"ai_base_url,omitempty"`
+	AIAPIKey         *string `json:"ai_api_key,omitempty"`
+	AIModel          *string `json:"ai_model,omitempty"`
+	AIConcurrency    *int    `json:"ai_concurrency,omitempty"`
+	AIDailyLimit     *int    `json:"ai_daily_limit,omitempty"`
 }
 
 // effectiveSettings is the resolved configuration actually in use.
@@ -50,6 +57,15 @@ type effectiveSettings struct {
 	AutoCrop         bool
 	RateLimit        string
 	RescanSec        int
+	// AI image tagging (see ai.go). Provider is "openai" (OpenAI
+	// compatible chat completions) or "anthropic" (Claude Messages API).
+	AIEnabled     bool
+	AIProvider    string
+	AIBaseURL     string // empty = provider default
+	AIAPIKey      string
+	AIModel       string // empty = provider default
+	AIConcurrency int
+	AIDailyLimit  int // max AI calls per day, 0 = unlimited
 }
 
 func (e effectiveSettings) rateLimit() (int, time.Duration) {
@@ -83,6 +99,8 @@ func envSettings() effectiveSettings {
 	if rate == "" {
 		rate = "100/300"
 	}
+	aiConcurrency, _ := strconv.Atoi(env("AI_CONCURRENCY", "2"))
+	aiDailyLimit, _ := strconv.Atoi(env("AI_DAILY_LIMIT", "0"))
 	return effectiveSettings{
 		PicDir:           picDir,
 		OpenListURL:      os.Getenv("OPENLIST_URL"),
@@ -95,6 +113,13 @@ func envSettings() effectiveSettings {
 		AutoCrop:         os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
 		RateLimit:        rate,
 		RescanSec:        rescanSec,
+		AIEnabled:        os.Getenv("AI_ENABLED") == "1" || os.Getenv("AI_ENABLED") == "true",
+		AIProvider:       env("AI_PROVIDER", "openai"),
+		AIBaseURL:        os.Getenv("AI_BASE_URL"),
+		AIAPIKey:         os.Getenv("AI_API_KEY"),
+		AIModel:          os.Getenv("AI_MODEL"),
+		AIConcurrency:    aiConcurrency,
+		AIDailyLimit:     aiDailyLimit,
 	}
 }
 
@@ -155,6 +180,27 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 	if st.RescanSec != nil {
 		out.RescanSec = *st.RescanSec
 	}
+	if st.AIEnabled != nil {
+		out.AIEnabled = *st.AIEnabled
+	}
+	if st.AIProvider != nil {
+		out.AIProvider = *st.AIProvider
+	}
+	if st.AIBaseURL != nil {
+		out.AIBaseURL = *st.AIBaseURL
+	}
+	if st.AIAPIKey != nil {
+		out.AIAPIKey = *st.AIAPIKey
+	}
+	if st.AIModel != nil {
+		out.AIModel = *st.AIModel
+	}
+	if st.AIConcurrency != nil {
+		out.AIConcurrency = *st.AIConcurrency
+	}
+	if st.AIDailyLimit != nil {
+		out.AIDailyLimit = *st.AIDailyLimit
+	}
 	return out
 }
 
@@ -173,6 +219,13 @@ func (e effectiveSettings) toStored() storedSettings {
 		AutoCrop:         &e.AutoCrop,
 		RateLimit:        &e.RateLimit,
 		RescanSec:        &e.RescanSec,
+		AIEnabled:        &e.AIEnabled,
+		AIProvider:       &e.AIProvider,
+		AIBaseURL:        &e.AIBaseURL,
+		AIAPIKey:         &e.AIAPIKey,
+		AIModel:          &e.AIModel,
+		AIConcurrency:    &e.AIConcurrency,
+		AIDailyLimit:     &e.AIDailyLimit,
 	}
 }
 
@@ -232,6 +285,24 @@ func (e effectiveSettings) validate() error {
 	if len(e.SiteName) > 100 || len(e.Announcement) > 500 {
 		return fmt.Errorf("站点名或公告过长")
 	}
+	if e.AIProvider != "openai" && e.AIProvider != "anthropic" {
+		return fmt.Errorf("AI 提供商应为 openai 或 anthropic")
+	}
+	if strings.TrimSpace(e.AIBaseURL) != "" {
+		u, err := url.Parse(strings.TrimSpace(e.AIBaseURL))
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("AI 接口地址无效，应为 http(s)://host 形式")
+		}
+	}
+	if len(e.AIModel) > 100 {
+		return fmt.Errorf("AI 模型名过长")
+	}
+	if e.AIConcurrency < 1 || e.AIConcurrency > 16 {
+		return fmt.Errorf("AI 并发应在 1-16 之间")
+	}
+	if e.AIDailyLimit < 0 || e.AIDailyLimit > 1000000 {
+		return fmt.Errorf("AI 单日上限应在 0-1000000 之间（0 不限）")
+	}
 	return nil
 }
 
@@ -276,6 +347,21 @@ func (e *effectiveSettings) normalize() {
 		e.SiteName = "Alilang 图片 API"
 	}
 	e.RateLimit = strings.TrimSpace(e.RateLimit)
+	e.AIProvider = strings.ToLower(strings.TrimSpace(e.AIProvider))
+	if e.AIProvider == "" {
+		e.AIProvider = "openai"
+	}
+	e.AIBaseURL = strings.TrimRight(strings.TrimSpace(e.AIBaseURL), "/")
+	e.AIModel = strings.TrimSpace(e.AIModel)
+	if e.AIConcurrency < 1 {
+		e.AIConcurrency = 2
+	}
+	if e.AIConcurrency > 16 {
+		e.AIConcurrency = 16
+	}
+	if e.AIDailyLimit < 0 {
+		e.AIDailyLimit = 0
+	}
 }
 
 // changedFields lists which settings differ, for logging. Field names
@@ -298,5 +384,12 @@ func changedFields(old, new effectiveSettings) []string {
 	add("auto_crop", old.AutoCrop != new.AutoCrop)
 	add("rate_limit", old.RateLimit != new.RateLimit)
 	add("rescan_sec", old.RescanSec != new.RescanSec)
+	add("ai_enabled", old.AIEnabled != new.AIEnabled)
+	add("ai_provider", old.AIProvider != new.AIProvider)
+	add("ai_base_url", old.AIBaseURL != new.AIBaseURL)
+	add("ai_api_key", old.AIAPIKey != new.AIAPIKey)
+	add("ai_model", old.AIModel != new.AIModel)
+	add("ai_concurrency", old.AIConcurrency != new.AIConcurrency)
+	add("ai_daily_limit", old.AIDailyLimit != new.AIDailyLimit)
 	return out
 }

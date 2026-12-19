@@ -32,6 +32,15 @@ services:
       JPEG_QUALITY: "${JPEG_QUALITY:-85}"
       AUTO_CROP: "${AUTO_CROP:-0}"
       CROP_CACHE_MAX: "${CROP_CACHE_MAX:-128}"
+      # AI 自动识别打标签（可选）：AI_ENABLED=1 且填 AI_API_KEY 后启用
+      # AI_PROVIDER: openai（兼容接口）或 anthropic（Claude）
+      AI_ENABLED: "${AI_ENABLED:-0}"
+      AI_PROVIDER: "${AI_PROVIDER:-openai}"
+      AI_BASE_URL: "${AI_BASE_URL:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_CONCURRENCY: "${AI_CONCURRENCY:-2}"
+      AI_DAILY_LIMIT: "${AI_DAILY_LIMIT:-0}"
     volumes:
       # 图片目录只读挂载：把 ./photos 换成你的图片目录
       - ./photos:/photos:ro

@@ -30,7 +30,8 @@ type Image struct {
 	GalleryID   string    `json:"-"`        // direct parent folder gallery
 	GalleryName string    `json:"-"`        // direct parent folder name, or 默认 for root images
 	GalleryPath string    `json:"-"`        // direct parent folder relative path
-	Tags        []string  `json:"tags"`     // deduplicated folder names
+	Tags        []string  `json:"tags"`     // folder names merged with AI tags
+	AITags      []string  `json:"ai_tags"`  // AI-recognized tags only (see ai.go)
 	Width       int       `json:"width"`
 	Height      int       `json:"height"`
 	Orientation string    `json:"orientation"`
@@ -61,6 +62,9 @@ type Store struct {
 	dimsOn  bool      // probing enabled via enableDimCache
 	probeMu sync.Mutex
 	probeWG sync.WaitGroup
+
+	aiTags *aiTagCache // AI tag results (see ai.go)
+	aiOn   bool        // AI tag cache loaded via enableAITags
 
 	scanMu     sync.Mutex
 	prevLocal  []*Image // last good local scan, kept when a rescan fails
@@ -95,7 +99,8 @@ func (s *Store) setSources(dir string, ol *openListClient) {
 }
 
 func NewStore(dir string) *Store {
-	return &Store{dir: dir, dims: newDimCache(), byID: map[string]*Image{}, galleryBy: map[string]*Gallery{}}
+	return &Store{dir: dir, dims: newDimCache(), aiTags: newAITagCache(),
+		byID: map[string]*Image{}, galleryBy: map[string]*Gallery{}}
 }
 
 func hashID(s string) string {
@@ -257,6 +262,7 @@ func (s *Store) Scan() error {
 	images := make([]*Image, 0, len(local)+len(cloud))
 	for _, img := range local {
 		cp := *img
+		s.mergeAITags(&cp)
 		images = append(images, &cp)
 	}
 	for _, img := range cloud {
@@ -264,6 +270,7 @@ func (s *Store) Scan() error {
 		if s.dimsOn {
 			s.applyCachedDims(&cp) // known dimensions apply immediately
 		}
+		s.mergeAITags(&cp)
 		images = append(images, &cp)
 	}
 	s.buildIndex(images)

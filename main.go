@@ -126,6 +126,9 @@ func main() {
 	if err := store.enableDimCache(dataDir); err != nil {
 		log.Printf("dims cache: %v (starting empty)", err)
 	}
+	if err := store.enableAITags(dataDir); err != nil {
+		log.Printf("ai tags cache: %v (starting empty)", err)
+	}
 	if cfg.PicDir != "" {
 		if err := os.MkdirAll(cfg.PicDir, 0o755); err != nil {
 			log.Printf("picture dir %s: %v", cfg.PicDir, err)
@@ -182,12 +185,17 @@ func main() {
 	} else {
 		log.Printf("admin backend: /admin (first run, registration open)")
 	}
+	if ai := srv.aiSettings(); ai.ready() {
+		log.Printf("ai tagging enabled: %s %s, daily limit %d", ai.Provider, ai.Model, ai.DailyLimit)
+		srv.kickAI()
+	}
 	go func() {
 		for {
 			time.Sleep(srv.rescanInterval())
 			if err := store.Scan(); err != nil {
 				log.Printf("rescan: %v", err)
 			}
+			srv.kickAI()
 		}
 	}()
 	log.Printf("image transform: jpeg quality %d, auto_crop %v", quality, cfg.AutoCrop)

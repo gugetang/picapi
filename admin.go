@@ -509,7 +509,7 @@ func (s *server) currentSettings() effectiveSettings {
 	cfg := effectiveSettings{
 		SiteName: s.siteName, Announcement: s.announcement,
 		AutoCrop: s.autoCrop, RateLimit: "100/300", RescanSec: 60,
-		OpenListDir: "/",
+		OpenListDir: "/", AIProvider: "openai", AIConcurrency: 2,
 	}
 	if s.store != nil {
 		cfg.PicDir = s.store.dir
@@ -546,7 +546,9 @@ func (s *server) applySettings(cfg effectiveSettings) error {
 	if s.store == nil {
 		return nil
 	}
-	return s.store.Scan()
+	err := s.store.Scan()
+	s.kickAI() // pick up newly enabled AI tagging / new images
+	return err
 }
 
 // settingsView is what the admin page sees: secrets only as set-flags.
@@ -563,6 +565,13 @@ func settingsView(cfg effectiveSettings) map[string]any {
 		"auto_crop":             cfg.AutoCrop,
 		"rate_limit":            cfg.RateLimit,
 		"rescan_sec":            cfg.RescanSec,
+		"ai_enabled":            cfg.AIEnabled,
+		"ai_provider":           cfg.AIProvider,
+		"ai_base_url":           cfg.AIBaseURL,
+		"ai_api_key_set":        cfg.AIAPIKey != "",
+		"ai_model":              cfg.AIModel,
+		"ai_concurrency":        cfg.AIConcurrency,
+		"ai_daily_limit":        cfg.AIDailyLimit,
 	}
 }
 
@@ -577,6 +586,7 @@ func (s *server) handleAdminGetSettings(w http.ResponseWriter, r *http.Request) 
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
 		},
+		"ai": s.aiProgress(),
 	})
 }
 
@@ -594,6 +604,14 @@ type saveSettingsBody struct {
 	AutoCrop         bool   `json:"auto_crop"`
 	RateLimit        string `json:"rate_limit"`
 	RescanSec        int    `json:"rescan_sec"`
+	AIEnabled        bool   `json:"ai_enabled"`
+	AIProvider       string `json:"ai_provider"`
+	AIBaseURL        string `json:"ai_base_url"`
+	AIAPIKey         string `json:"ai_api_key"` // empty = keep existing
+	ClearAIKey       bool   `json:"clear_ai_key"`
+	AIModel          string `json:"ai_model"`
+	AIConcurrency    int    `json:"ai_concurrency"`
+	AIDailyLimit     int    `json:"ai_daily_limit"`
 }
 
 func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request) {
@@ -620,6 +638,19 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 		AutoCrop:         body.AutoCrop,
 		RateLimit:        body.RateLimit,
 		RescanSec:        body.RescanSec,
+		AIEnabled:        body.AIEnabled,
+		AIProvider:       body.AIProvider,
+		AIBaseURL:        body.AIBaseURL,
+		AIAPIKey:         old.AIAPIKey,
+		AIModel:          body.AIModel,
+		AIConcurrency:    body.AIConcurrency,
+		AIDailyLimit:     body.AIDailyLimit,
+	}
+	if body.AIAPIKey != "" {
+		cfg.AIAPIKey = body.AIAPIKey
+	}
+	if body.ClearAIKey {
+		cfg.AIAPIKey = ""
 	}
 	if body.OpenListToken != "" {
 		cfg.OpenListToken = body.OpenListToken
@@ -650,6 +681,7 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	resp := map[string]any{
 		"ok": true, "changed": changed,
 		"settings": settingsView(cfg),
+		"ai":       s.aiProgress(),
 		"stats": map[string]any{
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
