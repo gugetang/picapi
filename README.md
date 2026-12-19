@@ -34,7 +34,7 @@ photos/
 
 ## 部署
 
-六种方式任选其一。共同点：图片源二选一或并存——本地目录 `PIC_DIR`，或 OpenList 云盘 `OPENLIST_*`；端口默认 `8899`。部署后验证：
+六种方式任选其一。部署只需最简配置：端口默认 `8899`，本地图片目录只读挂载、数据目录持久化。OpenList 云盘、AI 识别等都在部署后打开 `/admin` 首次注册管理员账号，再在后台设置页配置，部署文件里不用预填。部署后验证：
 
 ```bash
 curl -I http://localhost:8899/random        # 返回 200（云盘图为 302 跳直链）即正常
@@ -45,7 +45,7 @@ curl "http://localhost:8899/v1/site-config"  # 查看图片 / 标签统计
 
 前置条件：已装 Docker 与 Compose 插件。无需 clone 源码，新建目录放 `docker-compose.yml` 即可。
 
-本地图片目录版：
+最简 compose：
 
 ```yaml
 services:
@@ -55,42 +55,19 @@ services:
     restart: unless-stopped
     ports:
       - "8899:8899"
-    environment:
-      PIC_DIR: /photos
-      AUTO_CROP: "0"          # 设为 "1" 按设备自动裁剪横竖版
     volumes:
       - ./photos:/photos:ro   # 把 ./photos 换成你的图片目录，只读挂载
-      - ./data:/data          # 反馈与云盘尺寸缓存
-```
-
-OpenList 纯云盘版（不占本地磁盘存图）：
-
-```yaml
-services:
-  picapi:
-    image: ghcr.io/gugetang/picapi:latest
-    container_name: picapi
-    restart: unless-stopped
-    ports:
-      - "8899:8899"
-    environment:
-      PIC_DIR: ""                              # 留空禁用本地源
-      OPENLIST_URL: "https://pan.example.com"  # 你的 OpenList 地址
-      OPENLIST_TOKEN: "你的token"               # 或用 OPENLIST_USERNAME / OPENLIST_PASSWORD
-      OPENLIST_DIR: "/115Drive/Images"         # 云盘图片根目录
-      AUTO_CROP: "0"
-    volumes:
-      - ./data:/data
+      - ./data:/data          # 设置、反馈与缓存
 ```
 
 ```bash
-mkdir -p photos data   # 云盘版只需 data
+mkdir -p photos data
 docker compose up -d
 docker compose logs -f picapi   # 看索引日志
 # 更新：docker compose pull && docker compose up -d
 ```
 
-本地与云盘并存：本地版 compose 里再加 `OPENLIST_*` 四项即可，索引自动合并。
+启动后打开 `http://服务器IP:8899/admin` 首次注册管理员账号。OpenList 云盘（地址、Token 或账号密码、云盘路径）、AI 识别、本地图片路径等都在后台设置页配置，保存即生效；本地与云盘可并存合并索引。
 
 ### 方式二：Docker 本地构建
 
@@ -100,11 +77,11 @@ docker compose logs -f picapi   # 看索引日志
 git clone https://github.com/gugetang/picapi.git
 cd picapi
 mkdir -p photos data
-# 把图片放进 photos/，或在 docker-compose.yml 里填 OPENLIST_* 用云盘
+# 把图片放进 photos/；OpenList 云盘等在启动后 /admin 后台设置
 docker compose up -d --build
 ```
 
-仓库自带 `docker-compose.yml` 已含全部 env 透传，可用同目录 `.env` 文件覆盖（如 `PORT=9000`、`AUTO_CROP=1`）。更新：`git pull && docker compose up -d --build`。
+仓库自带 `docker-compose.yml` 为最简版（镜像、端口、photos 只读、data）；OpenList、AI 等在 `/admin` 后台设置。更新：`git pull && docker compose up -d --build`。
 
 ### 方式三：二进制直接运行
 
@@ -118,9 +95,7 @@ go build -o picapi .
 # 本地图库
 PIC_DIR=./photos PORT=8899 ./picapi
 
-# 纯云盘图库
-PIC_DIR="" OPENLIST_URL=https://pan.example.com OPENLIST_TOKEN=你的token \
-  OPENLIST_DIR=/115Drive/Images PORT=8899 ./picapi
+# OpenList 云盘等在启动后打开 /admin 首次注册，再在后台设置
 
 # 后台运行
 nohup env PIC_DIR=./photos PORT=8899 AUTO_CROP=1 ./picapi > picapi.log 2>&1 &
@@ -130,7 +105,7 @@ nohup env PIC_DIR=./photos PORT=8899 AUTO_CROP=1 ./picapi > picapi.log 2>&1 &
 
 ### 方式四：systemd 服务（开机自启）
 
-前置条件：Linux + systemd，二进制已按方式三编译好。把二进制放到 `/opt/picapi/picapi`，图片放 `/opt/picapi/photos`（或改用云盘 env）：
+前置条件：Linux + systemd，二进制已按方式三编译好。把二进制放到 `/opt/picapi/picapi`，图片放 `/opt/picapi/photos`（OpenList 云盘等在后台设置）：
 
 ```ini
 # /etc/systemd/system/picapi.service
@@ -146,10 +121,6 @@ Environment=PORT=8899
 Environment=PIC_DIR=/opt/picapi/photos
 Environment=DATA_DIR=/opt/picapi/data
 Environment=AUTO_CROP=0
-# 纯云盘则改：Environment=PIC_DIR=
-# Environment=OPENLIST_URL=https://pan.example.com
-# Environment=OPENLIST_TOKEN=你的token
-# Environment=OPENLIST_DIR=/115Drive/Images
 Restart=on-failure
 RestartSec=5
 # 建议用普通用户运行：User=picapi
@@ -170,7 +141,7 @@ journalctl -u picapi -f
 前置条件：已装 1Panel。步骤：
 
 1. 容器 → 编排 → 创建编排，名称填 `picapi`。
-2. 把方式一的 compose 内容粘贴进去：本地版把 `./photos` 改为服务器上图片目录的绝对路径（如 `/opt/picapi/photos:/photos:ro`），`./data` 同理改绝对路径；云盘版填好 `OPENLIST_*`。
+2. 把方式一的最简 compose 内容粘贴进去：`./photos` 改为服务器上图片目录的绝对路径（如 `/opt/picapi/photos:/photos:ro`），`./data` 同理改绝对路径。启动后打开 `/admin` 首次注册，OpenList 云盘等在后台设置。
 3. 端口 `8899` 如需外网直连，在云厂商安全组与 1Panel 防火墙放行；绑域名走反代则不用放行。
 4. 保存并启动，在编排列表看日志确认索引完成，再按文首命令验证。
 5. 更新镜像：编排里执行拉取镜像后重建，或终端 `docker compose pull && docker compose up -d`。
@@ -209,34 +180,36 @@ pic.example.com {
 说明：云盘图默认 302 跳云盘直链，反代不转发图片流量；带 `crop`/`w` 参数或 `?proxy=1` 时由 picapi 代理出图，经反代返回。限流按来源 IP 统计，反代需透传 `X-Forwarded-For`（上面示例已含，Caddy 默认透传）。
 
 
-### 环境变量
+### 环境变量（可选）
+
+以下均为可选预填，部署时不用填；OpenList、AI、站点名、公告、自动裁剪、限流、重扫间隔等都可在 `/admin` 后台设置（UI 设置优先）。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PORT` | `8899` | 监听端口 |
-| `PIC_DIR` | `./photos` | 本地图片目录（只读即可）；设为空字符串则禁用本地源（纯云盘模式） |
-| `OPENLIST_URL` | 空 | OpenList 地址，如 `https://pan.example.com`；设置后启用云盘源 |
-| `OPENLIST_TOKEN` | 空 | OpenList API token（与账号密码二选一，token 优先） |
-| `OPENLIST_USERNAME` / `OPENLIST_PASSWORD` | 空 | OpenList 账号密码，自动登录换 token，过期自动重登 |
-| `OPENLIST_DIR` | `/` | 云盘图片根目录，如 `/115Drive/Images` |
+| `PIC_DIR` | `./photos` | 可选：本地图片目录（只读即可），也可在后台设置；留空禁用本地源 |
+| `OPENLIST_URL` | 空 | 可选预填：OpenList 地址；推荐在 `/admin` 后台设置 |
+| `OPENLIST_TOKEN` | 空 | 可选预填：OpenList API token；推荐在后台设置 |
+| `OPENLIST_USERNAME` / `OPENLIST_PASSWORD` | 空 | 可选预填：OpenList 账号密码；推荐在后台设置 |
+| `OPENLIST_DIR` | `/` | 可选预填：云盘图片根目录；推荐在后台设置 |
 | `DATA_DIR` | `./data` | 数据目录（反馈文件、云盘尺寸缓存 `dims-cache.json`） |
-| `SITE_NAME` | `Alilang 图片 API` | 站点名称 |
-| `SITE_ANNOUNCEMENT` | 空 | 首页公告 |
-| `RESCAN_SEC` | `60` | 重扫间隔（秒） |
-| `RATE_LIMIT` | `100/300` | 单 IP 限流：次数/秒，如 `100/300`、`50/1m` |
+| `SITE_NAME` | `Alilang 图片 API` | 可选：站点名称，也可在后台设置 |
+| `SITE_ANNOUNCEMENT` | 空 | 可选：首页公告，也可在后台设置 |
+| `RESCAN_SEC` | `60` | 可选：重扫间隔（秒），也可在后台设置 |
+| `RATE_LIMIT` | `100/300` | 可选：单 IP 限流，也可在后台设置 |
 | `API_ALIASES` | 空 | 自定义英文后缀别名，逗号分隔 `名称=slug`，如 `美女=girl,夜景=nightview`；覆盖内置别名表 |
 | `JPEG_QUALITY` | `85` | 裁剪/缩放后输出 JPEG 的质量（1-100） |
-| `AUTO_CROP` | `0` | 设为 `1` 时按设备自动裁剪：手机拿到横图裁 9:16 竖版、电脑拿到竖图裁 16:9 横版；显式 `crop` 参数优先 |
+| `AUTO_CROP` | `0` | 可选：按设备自动裁剪开关，也可在后台设置；显式 `crop` 参数优先 |
 | `CROP_CACHE_MAX` | `128` | 裁剪/缩放结果内存 LRU 缓存条数，`0` 禁用 |
 | `ADMIN_PASSWORD` | 空 | 可选恢复密码：设置后可用它登录 `/admin`（任意用户名）并在设置页重置管理员密码；不设置不影响首次注册 |
 | `BROWSE_ROOT` | `/` | 管理后端本地路径浏览的允许根目录，浏览与点选不能超出此目录 |
-| `AI_ENABLED` | `0` | 设为 `1` 启用 AI 自动识别打标签（还需 `AI_API_KEY`，见「AI 自动识别」） |
-| `AI_PROVIDER` | `openai` | AI 提供商：`openai`（OpenAI 兼容接口）或 `anthropic`（Claude Messages API） |
-| `AI_BASE_URL` | 按提供商 | 接口地址；openai 默认 `https://api.openai.com/v1`，anthropic 默认 `https://api.anthropic.com` |
-| `AI_API_KEY` | 空 | AI 接口 Key，未填不识别；也可在 `/admin` 设置页填写 |
-| `AI_MODEL` | 按提供商 | 模型名；openai 默认 `gpt-4o-mini`，anthropic 默认 `claude-haiku-4-5` |
-| `AI_CONCURRENCY` | `2` | AI 识别并发（1-16） |
-| `AI_DAILY_LIMIT` | `0` | AI 单日调用上限，`0` 不限；防成本失控 |
+| `AI_ENABLED` | `0` | 可选预填：AI 识别开关；推荐在 `/admin` 后台设置 |
+| `AI_PROVIDER` | `openai` | 可选预填：AI 提供商；推荐在后台设置 |
+| `AI_BASE_URL` | 按提供商 | 可选预填：AI 接口地址；推荐在后台设置 |
+| `AI_API_KEY` | 空 | 可选预填：AI 接口 Key；推荐在 `/admin` 后台设置 |
+| `AI_MODEL` | 按提供商 | 可选预填：AI 模型名；推荐在后台设置 |
+| `AI_CONCURRENCY` | `2` | 可选预填：AI 识别并发（1-16）；推荐在后台设置 |
+| `AI_DAILY_LIMIT` | `0` | 可选预填：AI 单日调用上限，`0` 不限；推荐在后台设置 |
 
 ## 管理后端（/admin）
 
@@ -265,8 +238,8 @@ pic.example.com {
 
 ## 云盘图片源（OpenList）
 
-设置 `OPENLIST_URL` 后，服务通过 OpenList API 递归读取 `OPENLIST_DIR` 下的图片，
-目录模型与本地相同：相对 `OPENLIST_DIR`，路径上每一级文件夹名都是标签，每个文件夹也是一个图集。
+在 `/admin` 后台设置 OpenList 地址、凭证与云盘路径后，服务通过 OpenList API 递归读取云盘图片目录下的图片，
+目录模型与本地相同：相对云盘图片根目录，路径上每一级文件夹名都是标签，每个文件夹也是一个图集。
 隐藏文件跳过，密码目录跳过；定时重扫同 `RESCAN_SEC`，API 失败时保留上一轮索引不清空。
 
 本地与云盘可并存合并索引；同名文件夹合并为同一标签并累计数量，文件夹图集按来源隔离（本地与云盘的同路径文件夹是两个图集）。
@@ -278,26 +251,7 @@ pic.example.com {
 （`/random` 自适应无匹配时回退任意方向），完成后云盘图正常参与横竖屏筛选，
 `/pc`、`/mobile`、`/random` 按设备自适应均可选中，meta 返回真实宽高。
 
-纯云盘模式 compose 示例（`PIC_DIR` 留空禁用本地源）：
-
-```yaml
-services:
-  picapi:
-    image: ghcr.io/gugetang/picapi:latest
-    container_name: picapi
-    restart: unless-stopped
-    ports:
-      - "8899:8899"
-    environment:
-      PIC_DIR: ""
-      OPENLIST_URL: "https://pan.example.com"
-      OPENLIST_TOKEN: "你的token"        # 或用 OPENLIST_USERNAME / OPENLIST_PASSWORD
-      OPENLIST_DIR: "/115Drive/Images"
-    volumes:
-      - ./data:/data
-```
-
-token / 密码只从环境变量读取，不写入日志、不下发前端。
+OpenList 在后台设置页配置即可，不需要在部署文件里填写；本地路径留空即为纯云盘模式。Token / 密码只存后台设置（`DATA_DIR/settings.json`，0600），不写入日志、不下发前端。
 
 ## AI 自动识别打标签
 
@@ -320,31 +274,17 @@ meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也�
 重试 3 次（间隔退避）。识别进度（已识别 / 总数 / 待识别 / 失败 /
 今日调用）在 `/admin` 设置页和 `/v1/site-config` 的 `ai` 字段可见。
 
-两种接法，env 或 `/admin` 设置页配置均可（UI 设置优先）：
+两种接法，都在 `/admin` 设置页配置（提供商、接口地址、API Key、模型、并发、单日上限）：
 
-**接法一：OpenAI 兼容接口**（OpenAI 官方及各类兼容网关）
+**接法一：OpenAI 兼容接口**（OpenAI 官方及各类兼容网关，后台提供商选 `openai`，地址默认 `https://api.openai.com/v1`，模型默认 `gpt-4o-mini`）
 
-```bash
-AI_ENABLED=1
-AI_PROVIDER=openai
-AI_BASE_URL=https://api.openai.com/v1   # 兼容网关填到其 /v1 为止
-AI_API_KEY=sk-...
-AI_MODEL=gpt-4o-mini                    # 可换任意支持看图的模型
-```
 
-**接法二：Anthropic Claude**（Messages API）
+**接法二：Anthropic Claude**（Messages API，后台提供商选 `anthropic`，地址默认 `https://api.anthropic.com`，模型默认 `claude-haiku-4-5`）
 
-```bash
-AI_ENABLED=1
-AI_PROVIDER=anthropic
-AI_BASE_URL=https://api.anthropic.com   # 可留空用默认
-AI_API_KEY=sk-ant-...
-AI_MODEL=claude-haiku-4-5               # 可换其他 Claude 模型
-```
 
 成本提示：每张图一次调用，图片已缩到 512 长边，单次输入量很小；
 用 `gpt-4o-mini` / `claude-haiku-4-5` 这类小模型，千张图通常只要
-几毛到几元（以服务商定价为准）。图库很大时建议先设 `AI_DAILY_LIMIT`
+几毛到几元（以服务商定价为准）。图库很大时建议先在后台设单日上限
 （如每天 500 张）分批识别，避免一次跑出大账单；开关关闭或 Key 未填
 时完全不调用。webp 原图直发（标准库无法解码缩放），avif 本地图跳过
 并标记，云盘 avif 发直链给模型。
