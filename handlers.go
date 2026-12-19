@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -299,6 +300,7 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		log.Printf("cloud fetch %s upstream %d", img.RemotePath, resp.StatusCode)
 		writeErr(w, http.StatusBadGateway, "cloud image fetch failed")
 		return
 	}
