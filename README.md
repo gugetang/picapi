@@ -34,11 +34,11 @@ photos/
 
 ## 部署
 
-六种方式任选其一。部署只需最简配置：端口默认 `8899`，本地图片目录只读挂载、数据目录持久化。OpenList 云盘、AI 识别等都在部署后打开 `/admin` 首次注册管理员账号，再在后台设置页配置，部署文件里不用预填。部署后验证：
+六种方式任选其一。部署只需最简配置：端口默认 `8899`，本地图片目录只读挂载、数据目录持久化。OpenList 云盘、AI 识别等都在部署后首次注册管理员账号，再在后台设置页配置，部署文件里不用预填。**首次部署打开首页（`http://服务器IP:8899/`）顶部会提示「首次部署：请先注册管理员账号」**，点横幅按钮跳注册页；注册完成后横幅自动消失。部署后验证：
 
 ```bash
 curl -I http://localhost:8899/random        # 返回 200（云盘图为 302 跳直链）即正常
-curl "http://localhost:8899/v1/site-config"  # 查看图片 / 标签统计
+curl "http://localhost:8899/v1/site-config"  # 查看统计；needs_setup=true 表示尚未注册管理员
 ```
 
 ### 方式一：Docker Compose 拉镜像（推荐）
@@ -67,7 +67,9 @@ docker compose logs -f picapi   # 看索引日志
 # 更新：docker compose pull && docker compose up -d
 ```
 
-启动后打开 `http://服务器IP:8899/admin` 首次注册管理员账号。OpenList 云盘（地址、Token 或账号密码、云盘路径）、AI 识别、本地图片路径等都在后台设置页配置，保存即生效；本地与云盘可并存合并索引。
+启动后打开首页 `http://服务器IP:8899/`，顶部横幅会提示首次注册管理员账号（也可直接打开 `/admin`，未注册时自动跳注册页）。OpenList 云盘（地址、Token 或账号密码、云盘路径）、AI 识别、本地图片路径等都在后台设置页配置，保存即生效；本地与云盘可并存合并索引。
+
+`data` 目录权限：宿主机 `./data` 常为 root 所有，容器以 root 启动时会自动把挂载的 `/data` 属主改为容器内 `app`（uid 10001）再降权运行，无需手动处理。若用旧镜像注册时报 `permission denied` 写 `/data/admin.json`，在宿主机执行 `chown -R 10001:10001 ./data` 后重启容器，或更新到新镜像。
 
 ### 方式二：Docker 本地构建
 
@@ -192,7 +194,7 @@ pic.example.com {
 | `OPENLIST_TOKEN` | 空 | 可选预填：OpenList API token；推荐在后台设置 |
 | `OPENLIST_USERNAME` / `OPENLIST_PASSWORD` | 空 | 可选预填：OpenList 账号密码；推荐在后台设置 |
 | `OPENLIST_DIR` | `/` | 可选预填：云盘图片根目录；推荐在后台设置 |
-| `DATA_DIR` | `./data` | 数据目录（反馈文件、云盘尺寸缓存 `dims-cache.json`） |
+| `DATA_DIR` | `./data` | 数据目录（管理员账号、设置、反馈与缓存），需可写；Docker 部署时容器启动自动 chown 给 `app`（10001） |
 | `SITE_NAME` | `Alilang 图片 API` | 可选：站点名称，也可在后台设置 |
 | `SITE_ANNOUNCEMENT` | 空 | 可选：首页公告，也可在后台设置 |
 | `RESCAN_SEC` | `60` | 可选：重扫间隔（秒），也可在后台设置 |
@@ -213,10 +215,12 @@ pic.example.com {
 
 ## 管理后端（/admin）
 
-首次部署后打开 `/admin`，会自动跳转注册页：注册管理员用户名 + 密码
+首次部署后打开首页，顶部横幅提示注册管理员账号，点按钮跳注册页
+（直接打开 `/admin` 也会自动跳转注册页）：注册管理员用户名 + 密码
 （密码以 PBKDF2 哈希存 `DATA_DIR/admin.json`，权限 0600，不存明文）。
-注册完成后注册入口自动关闭，之后访问 `/admin` 只能登录；再次访问注册
-接口会返回「已初始化」。首页页脚有「设置」入口。
+注册完成后横幅消失、注册入口自动关闭，之后访问 `/admin` 只能登录；
+再次访问注册接口会返回「已初始化」。首页页脚有「设置」入口。
+`/v1/site-config` 的 `needs_setup` 字段表示是否尚未注册（`true` 未注册）。
 
 登录后可在页面里设置，保存后立即重新扫描索引生效、无需重启：
 

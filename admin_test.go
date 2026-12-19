@@ -54,11 +54,42 @@ func registerAdmin(t *testing.T, h http.Handler) []*http.Cookie {
 	return rec.Result().Cookies()
 }
 
+func siteConfigNeedsSetup(t *testing.T, h http.Handler) bool {
+	t.Helper()
+	rec := adminReq(t, h, "GET", "/v1/site-config", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("site-config: %d %s", rec.Code, rec.Body)
+	}
+	var cfg struct {
+		NeedsSetup *bool `json:"needs_setup"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.NeedsSetup == nil {
+		t.Fatalf("site-config missing needs_setup: %s", rec.Body)
+	}
+	return *cfg.NeedsSetup
+}
+
 func TestFirstRunRegisterThenLogin(t *testing.T) {
 	_, h, _, dataDir := newAdminTestServer(t)
 
+	// Homepage prompts first-run registration; site-config says so too.
+	if !siteConfigNeedsSetup(t, h) {
+		t.Fatal("needs_setup before registration = false, want true")
+	}
+	rec := adminReq(t, h, "GET", "/", "", nil)
+	if rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `id="setupBanner"`) ||
+		!strings.Contains(rec.Body.String(), "首次部署：请先注册管理员账号") ||
+		!strings.Contains(rec.Body.String(), `href="/admin/register"`) ||
+		!strings.Contains(rec.Body.String(), "cfg.needs_setup") {
+		t.Fatalf("homepage setup banner missing: %d", rec.Code)
+	}
+
 	// /admin redirects to registration before initialization.
-	rec := adminReq(t, h, "GET", "/admin", "", nil)
+	rec = adminReq(t, h, "GET", "/admin", "", nil)
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/register" {
 		t.Fatalf("GET /admin before init: %d loc=%s", rec.Code, rec.Header().Get("Location"))
 	}
@@ -71,6 +102,10 @@ func TestFirstRunRegisterThenLogin(t *testing.T) {
 	cookies := registerAdmin(t, h)
 	if len(cookies) == 0 {
 		t.Fatal("register did not set session cookie")
+	}
+	// Banner condition clears once registered.
+	if siteConfigNeedsSetup(t, h) {
+		t.Fatal("needs_setup after registration = true, want false")
 	}
 
 	// Hash stored, plaintext nowhere in admin.json, mode 0600.

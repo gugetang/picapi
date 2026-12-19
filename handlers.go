@@ -710,6 +710,9 @@ func (s *server) handleSiteConfig(w http.ResponseWriter, r *http.Request) {
 	images, galleries, categories, tags := s.store.Counts()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": s.siteNameValue(), "announcement": s.announcementValue(),
+		// First deployment: no admin account yet, homepage prompts
+		// registration instead of leaving users to find /admin.
+		"needs_setup": !s.admin().initialized(),
 		"stats": map[string]any{
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
