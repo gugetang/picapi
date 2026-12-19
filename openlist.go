@@ -70,10 +70,16 @@ func newOpenListClient(cfg openListConfig) *openListClient {
 	rawTransport.DisableCompression = true
 	// Force HTTP/1.1: even with identity encoding and the
 	// Python-urllib UA, the 115 CDN still 403s Go's HTTP/2
-	// requests (suspected TLS/HTTP2 fingerprinting). A non-nil
-	// empty TLSNextProto disables HTTP/2 negotiation entirely.
+	// requests (suspected TLS/HTTP2 fingerprinting), and the
+	// OpenList /d proxy answers with HTTP/2 frames that Go then
+	// rejects as a malformed HTTP response. An empty TLSNextProto
+	// alone is not enough: Clone() of DefaultTransport carries a
+	// TLSClientConfig whose NextProtos still advertises "h2", so
+	// ALPN can still negotiate HTTP/2. Pin NextProtos to http/1.1
+	// only. RootCAs stays nil, so system roots are used as usual.
 	rawTransport.ForceAttemptHTTP2 = false
 	rawTransport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
+	rawTransport.TLSClientConfig = &tls.Config{NextProtos: []string{"http/1.1"}}
 	return &openListClient{
 		cfg:      cfg,
 		http:     &http.Client{Timeout: 30 * time.Second},

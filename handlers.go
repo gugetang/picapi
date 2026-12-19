@@ -2,13 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -264,6 +267,31 @@ func (s *server) serveImage(w http.ResponseWriter, r *http.Request, img *Image, 
 	s.serveOriginal(w, r, img, cache)
 }
 
+var queryStringRE = regexp.MustCompile(`\?[^\s"']*`)
+
+// redactedErr renders err for logs without leaking signed URLs:
+// *url.Error is reduced to op + scheme://host/path (query, which
+// carries sign/token parameters, dropped) plus the inner error;
+// any other error has query strings stripped from its message.
+func redactedErr(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		target := ue.URL
+		if u, perr := url.Parse(ue.URL); perr == nil {
+			u.RawQuery = ""
+			u.Fragment = ""
+			u.User = nil
+			target = u.String()
+		} else {
+			target = queryStringRE.ReplaceAllString(target, "?<redacted>")
+		}
+		return fmt.Sprintf("%s %s: %T: %s", ue.Op, target, ue.Err,
+			queryStringRE.ReplaceAllString(ue.Err.Error(), "?<redacted>"))
+	}
+	return fmt.Sprintf("%T: %s", err,
+		queryStringRE.ReplaceAllString(err.Error(), "?<redacted>"))
+}
+
 func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Image, cache string) {
 	if img.Source != "openlist" {
 		s.serveImageFile(w, r, img, cache)
@@ -297,7 +325,7 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	// remembers to use it directly for that file.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
-		log.Printf("cloud fetch %s error %v", img.RemotePath, err)
+		log.Printf("cloud fetch %s error %s", img.RemotePath, redactedErr(err))
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")
 		return
 	}

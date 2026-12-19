@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -399,6 +401,18 @@ func TestRawTransportForcesHTTP1(t *testing.T) {
 	if tr.TLSNextProto == nil || len(tr.TLSNextProto) != 0 {
 		t.Fatalf("TLSNextProto = %v, want non-nil empty map (HTTP/2 disabled)", tr.TLSNextProto)
 	}
+	// Clone() of DefaultTransport carries NextProtos with "h2";
+	// ALPN must be pinned to http/1.1 or the /d proxy can still
+	// negotiate HTTP/2 and answer with frames Go rejects.
+	if tr.TLSClientConfig == nil {
+		t.Fatal("TLSClientConfig must be set with NextProtos http/1.1")
+	}
+	if got := tr.TLSClientConfig.NextProtos; len(got) != 1 || got[0] != "http/1.1" {
+		t.Fatalf("NextProtos = %v, want [http/1.1] only", got)
+	}
+	if tr.TLSClientConfig.RootCAs != nil {
+		t.Fatal("RootCAs must stay nil so system roots are used")
+	}
 	if !tr.DisableCompression {
 		t.Fatal("DisableCompression must stay true")
 	}
@@ -515,5 +529,28 @@ func TestCloudProxy403FallsBackToDownloadProxyAndCaches(t *testing.T) {
 	if getCount.Load() != 1 || rawCount.Load() != 1 || dCount.Load() != 2 {
 		t.Fatalf("rawURL touched network: fs/get=%d raw=%d /d=%d, want 1/1/2",
 			getCount.Load(), rawCount.Load(), dCount.Load())
+	}
+}
+
+// TestRedactedErrStripsSignedQuery: cloud fetch error logs must not
+// carry the signed URL's query (sign/token) — only op, host/path and
+// the inner error type/message.
+func TestRedactedErrStripsSignedQuery(t *testing.T) {
+	err := &url.Error{
+		Op:  "Get",
+		URL: "https://pan.example.com/d/Images/a.jpg?sign=SECRET:9999999999",
+		Err: errors.New("malformed HTTP response"),
+	}
+	got := redactedErr(err)
+	if strings.Contains(got, "SECRET") || strings.Contains(got, "sign=") {
+		t.Fatalf("redactedErr leaked query: %q", got)
+	}
+	if !strings.Contains(got, "https://pan.example.com/d/Images/a.jpg") ||
+		!strings.Contains(got, "malformed HTTP response") {
+		t.Fatalf("redactedErr lost context: %q", got)
+	}
+	got = redactedErr(errors.New("fetch https://x.example/a?sign=SECRET failed"))
+	if strings.Contains(got, "SECRET") {
+		t.Fatalf("redactedErr leaked query in plain error: %q", got)
 	}
 }
