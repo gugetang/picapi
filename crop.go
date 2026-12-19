@@ -38,8 +38,7 @@ import (
 // landscape image receive a 9:16 portrait crop, desktops getting a
 // portrait image receive 16:9. Explicit crop always wins.
 //
-// Cloud (OpenList) images are fetched through this server for processing
-// instead of redirecting. Processed results are kept in an in-memory LRU
+// Cloud (OpenList) images are fetched through this server for processing. Processed results are kept in an in-memory LRU
 // cache (CROP_CACHE_MAX entries, default 128; 0 disables).
 
 const (
@@ -238,15 +237,7 @@ func (s *server) fetchOriginal(ctx context.Context, img *Image) ([]byte, error) 
 	if ol == nil {
 		return nil, fmt.Errorf("cloud source unavailable")
 	}
-	raw, err := ol.rawURL(ctx, img.RemotePath)
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := ol.http.Do(req)
+	resp, err := ol.fetchRaw(ctx, img.RemotePath, "")
 	if err != nil {
 		return nil, err
 	}

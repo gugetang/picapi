@@ -181,8 +181,9 @@ func TestCloudDimsProbeAndOrientation(t *testing.T) {
 			t.Fatalf("random %s meta %+v", orient, meta)
 		}
 	}
-	// /mobile picks the only portrait cloud image.
-	rec := get(t, h, "/mobile")
+	// /mobile picks the only portrait cloud image (redirect=1 makes
+	// the pick visible in Location without another raw fetch).
+	rec := get(t, h, "/mobile?redirect=1")
 	if rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "portrait.png") {
 		t.Fatalf("/mobile status %d location %q", rec.Code, rec.Header().Get("Location"))
 	}

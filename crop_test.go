@@ -188,8 +188,12 @@ func TestCropCloudImageAndCache(t *testing.T) {
 	if rec.Code != 200 || rawHits.Load() != 1 {
 		t.Fatalf("cache: status %d raw hits %d, want 200/1", rec.Code, rawHits.Load())
 	}
-	// Without crop the cloud image still redirects.
-	if rec := get(t, h, "/v1/image/"+imgs[0].ID); rec.Code != http.StatusFound {
-		t.Fatalf("plain cloud status %d, want 302", rec.Code)
+	// Without crop the cloud image is proxy-streamed by default.
+	if rec := get(t, h, "/v1/image/"+imgs[0].ID); rec.Code != 200 {
+		t.Fatalf("plain cloud status %d, want 200 proxy", rec.Code)
+	}
+	// ?redirect=1 opts into the direct-link 302.
+	if rec := get(t, h, "/v1/image/"+imgs[0].ID+"?redirect=1"); rec.Code != http.StatusFound {
+		t.Fatalf("redirect cloud status %d, want 302", rec.Code)
 	}
 }

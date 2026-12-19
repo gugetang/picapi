@@ -159,6 +159,7 @@ input[type=text],input[type=password],input[type=number],textarea,select{width:1
     <label>云盘图片路径 <span class="hint">挂载云盘下的图片根目录</span></label>
     <div class="row"><input type="text" id="olDir" placeholder="/115Drive/Images"><button id="browseCloudBtn" type="button">浏览…</button></div>
     <div class="browse" id="cloudBrowse"></div>
+    <label class="check"><input type="checkbox" id="olRedirect"> 云盘直链跳转 <span class="hint">默认关：由本服务代理出图（部分云盘 CDN 直链会 403 防盗链）；开启后 302 跳云盘直链省带宽，单图也可用 ?redirect=1</span></label>
   </div>
 
   <div class="card">
@@ -243,6 +244,7 @@ async function loadSettings(){
   $('olToken').value='';$('clearToken').checked=false;
   $('olTokenHint').textContent=s.openlist_token_set?'已设置，留空不修改':'未设置；在 OpenList 后台「设置 → 其他 → 令牌」获取';
   $('olDir').value=s.openlist_dir||'/';
+  $('olRedirect').checked=!!s.openlist_redirect;
   $('siteName').value=s.site_name||'';
   $('announcement').value=s.announcement||'';
   $('autoCrop').checked=!!s.auto_crop;
@@ -283,7 +285,7 @@ $('saveBtn').onclick=async()=>{
   const body={
     pic_dir:$('picDir').value,openlist_url:$('olUrl').value,
     openlist_token:$('olToken').value,clear_token:$('clearToken').checked,
-    openlist_dir:$('olDir').value,
+    openlist_dir:$('olDir').value,openlist_redirect:$('olRedirect').checked,
     site_name:$('siteName').value,announcement:$('announcement').value,
     auto_crop:$('autoCrop').checked,rate_limit:$('rateLimit').value,
     rescan_sec:parseInt($('rescanSec').value,10)||60,

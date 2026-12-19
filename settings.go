@@ -25,22 +25,23 @@ import (
 // set in the UI" (fall back to env/default) from an explicitly saved
 // empty value (e.g. pic_dir "" means cloud-only).
 type storedSettings struct {
-	PicDir        *string `json:"pic_dir,omitempty"`
-	OpenListURL   *string `json:"openlist_url,omitempty"`
-	OpenListToken *string `json:"openlist_token,omitempty"`
-	OpenListDir   *string `json:"openlist_dir,omitempty"`
-	SiteName      *string `json:"site_name,omitempty"`
-	Announcement  *string `json:"announcement,omitempty"`
-	AutoCrop      *bool   `json:"auto_crop,omitempty"`
-	RateLimit     *string `json:"rate_limit,omitempty"`
-	RescanSec     *int    `json:"rescan_sec,omitempty"`
-	AIEnabled     *bool   `json:"ai_enabled,omitempty"`
-	AIProvider    *string `json:"ai_provider,omitempty"`
-	AIBaseURL     *string `json:"ai_base_url,omitempty"`
-	AIAPIKey      *string `json:"ai_api_key,omitempty"`
-	AIModel       *string `json:"ai_model,omitempty"`
-	AIConcurrency *int    `json:"ai_concurrency,omitempty"`
-	AIDailyLimit  *int    `json:"ai_daily_limit,omitempty"`
+	PicDir           *string `json:"pic_dir,omitempty"`
+	OpenListURL      *string `json:"openlist_url,omitempty"`
+	OpenListToken    *string `json:"openlist_token,omitempty"`
+	OpenListDir      *string `json:"openlist_dir,omitempty"`
+	OpenListRedirect *bool   `json:"openlist_redirect,omitempty"`
+	SiteName         *string `json:"site_name,omitempty"`
+	Announcement     *string `json:"announcement,omitempty"`
+	AutoCrop         *bool   `json:"auto_crop,omitempty"`
+	RateLimit        *string `json:"rate_limit,omitempty"`
+	RescanSec        *int    `json:"rescan_sec,omitempty"`
+	AIEnabled        *bool   `json:"ai_enabled,omitempty"`
+	AIProvider       *string `json:"ai_provider,omitempty"`
+	AIBaseURL        *string `json:"ai_base_url,omitempty"`
+	AIAPIKey         *string `json:"ai_api_key,omitempty"`
+	AIModel          *string `json:"ai_model,omitempty"`
+	AIConcurrency    *int    `json:"ai_concurrency,omitempty"`
+	AIDailyLimit     *int    `json:"ai_daily_limit,omitempty"`
 }
 
 // effectiveSettings is the resolved configuration actually in use.
@@ -49,11 +50,15 @@ type effectiveSettings struct {
 	OpenListURL   string
 	OpenListToken string
 	OpenListDir   string
-	SiteName      string
-	Announcement  string
-	AutoCrop      bool
-	RateLimit     string
-	RescanSec     int
+	// OpenListRedirect opts cloud images into 302 direct-URL redirects.
+	// Default false: proxy-stream through this server, because some
+	// cloud CDNs (e.g. 115) reject hotlinked signed URLs with 403.
+	OpenListRedirect bool
+	SiteName         string
+	Announcement     string
+	AutoCrop         bool
+	RateLimit        string
+	RescanSec        int
 	// AI image tagging (see ai.go). Provider is "openai" (OpenAI
 	// compatible chat completions) or "anthropic" (Claude Messages API).
 	AIEnabled     bool
@@ -97,22 +102,23 @@ func envSettings() effectiveSettings {
 	aiConcurrency, _ := strconv.Atoi(env("AI_CONCURRENCY", "2"))
 	aiDailyLimit, _ := strconv.Atoi(env("AI_DAILY_LIMIT", "0"))
 	return effectiveSettings{
-		PicDir:        picDir,
-		OpenListURL:   os.Getenv("OPENLIST_URL"),
-		OpenListToken: os.Getenv("OPENLIST_TOKEN"),
-		OpenListDir:   env("OPENLIST_DIR", "/"),
-		SiteName:      env("SITE_NAME", "Alilang 图片 API"),
-		Announcement:  env("SITE_ANNOUNCEMENT", ""),
-		AutoCrop:      os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
-		RateLimit:     rate,
-		RescanSec:     rescanSec,
-		AIEnabled:     os.Getenv("AI_ENABLED") == "1" || os.Getenv("AI_ENABLED") == "true",
-		AIProvider:    env("AI_PROVIDER", "openai"),
-		AIBaseURL:     os.Getenv("AI_BASE_URL"),
-		AIAPIKey:      os.Getenv("AI_API_KEY"),
-		AIModel:       os.Getenv("AI_MODEL"),
-		AIConcurrency: aiConcurrency,
-		AIDailyLimit:  aiDailyLimit,
+		PicDir:           picDir,
+		OpenListURL:      os.Getenv("OPENLIST_URL"),
+		OpenListToken:    os.Getenv("OPENLIST_TOKEN"),
+		OpenListDir:      env("OPENLIST_DIR", "/"),
+		OpenListRedirect: os.Getenv("OPENLIST_REDIRECT") == "1" || os.Getenv("OPENLIST_REDIRECT") == "true",
+		SiteName:         env("SITE_NAME", "Alilang 图片 API"),
+		Announcement:     env("SITE_ANNOUNCEMENT", ""),
+		AutoCrop:         os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
+		RateLimit:        rate,
+		RescanSec:        rescanSec,
+		AIEnabled:        os.Getenv("AI_ENABLED") == "1" || os.Getenv("AI_ENABLED") == "true",
+		AIProvider:       env("AI_PROVIDER", "openai"),
+		AIBaseURL:        os.Getenv("AI_BASE_URL"),
+		AIAPIKey:         os.Getenv("AI_API_KEY"),
+		AIModel:          os.Getenv("AI_MODEL"),
+		AIConcurrency:    aiConcurrency,
+		AIDailyLimit:     aiDailyLimit,
 	}
 }
 
@@ -161,6 +167,9 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 	if st.OpenListDir != nil {
 		out.OpenListDir = *st.OpenListDir
 	}
+	if st.OpenListRedirect != nil {
+		out.OpenListRedirect = *st.OpenListRedirect
+	}
 	if st.SiteName != nil {
 		out.SiteName = *st.SiteName
 	}
@@ -204,22 +213,23 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 // admin saves from the UI, the saved values win over env on later starts.
 func (e effectiveSettings) toStored() storedSettings {
 	return storedSettings{
-		PicDir:        &e.PicDir,
-		OpenListURL:   &e.OpenListURL,
-		OpenListToken: &e.OpenListToken,
-		OpenListDir:   &e.OpenListDir,
-		SiteName:      &e.SiteName,
-		Announcement:  &e.Announcement,
-		AutoCrop:      &e.AutoCrop,
-		RateLimit:     &e.RateLimit,
-		RescanSec:     &e.RescanSec,
-		AIEnabled:     &e.AIEnabled,
-		AIProvider:    &e.AIProvider,
-		AIBaseURL:     &e.AIBaseURL,
-		AIAPIKey:      &e.AIAPIKey,
-		AIModel:       &e.AIModel,
-		AIConcurrency: &e.AIConcurrency,
-		AIDailyLimit:  &e.AIDailyLimit,
+		PicDir:           &e.PicDir,
+		OpenListURL:      &e.OpenListURL,
+		OpenListToken:    &e.OpenListToken,
+		OpenListDir:      &e.OpenListDir,
+		OpenListRedirect: &e.OpenListRedirect,
+		SiteName:         &e.SiteName,
+		Announcement:     &e.Announcement,
+		AutoCrop:         &e.AutoCrop,
+		RateLimit:        &e.RateLimit,
+		RescanSec:        &e.RescanSec,
+		AIEnabled:        &e.AIEnabled,
+		AIProvider:       &e.AIProvider,
+		AIBaseURL:        &e.AIBaseURL,
+		AIAPIKey:         &e.AIAPIKey,
+		AIModel:          &e.AIModel,
+		AIConcurrency:    &e.AIConcurrency,
+		AIDailyLimit:     &e.AIDailyLimit,
 	}
 }
 
@@ -370,6 +380,7 @@ func changedFields(old, new effectiveSettings) []string {
 	add("openlist_url", old.OpenListURL != new.OpenListURL)
 	add("openlist_token", old.OpenListToken != new.OpenListToken)
 	add("openlist_dir", old.OpenListDir != new.OpenListDir)
+	add("openlist_redirect", old.OpenListRedirect != new.OpenListRedirect)
 	add("site_name", old.SiteName != new.SiteName)
 	add("announcement", old.Announcement != new.Announcement)
 	add("auto_crop", old.AutoCrop != new.AutoCrop)

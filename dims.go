@@ -170,16 +170,8 @@ func (s *Store) applyCachedDims(img *Image) bool {
 // parses dimensions from the first dimProbeBytes via a Range request,
 // so probing never downloads whole images.
 func (c *openListClient) fetchDims(ctx context.Context, img *Image) (int, int, error) {
-	raw, err := c.rawURL(ctx, img.RemotePath)
-	if err != nil {
-		return 0, 0, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if err != nil {
-		return 0, 0, err
-	}
-	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", dimProbeBytes-1))
-	resp, err := c.http.Do(req)
+	resp, err := c.fetchRaw(ctx, img.RemotePath,
+		fmt.Sprintf("bytes=0-%d", dimProbeBytes-1))
 	if err != nil {
 		return 0, 0, err
 	}

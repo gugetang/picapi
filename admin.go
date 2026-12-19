@@ -556,6 +556,7 @@ func settingsView(cfg effectiveSettings) map[string]any {
 		"openlist_url":       cfg.OpenListURL,
 		"openlist_token_set": cfg.OpenListToken != "",
 		"openlist_dir":       cfg.OpenListDir,
+		"openlist_redirect":  cfg.OpenListRedirect,
 		"site_name":          cfg.SiteName,
 		"announcement":       cfg.Announcement,
 		"auto_crop":          cfg.AutoCrop,
@@ -587,24 +588,25 @@ func (s *server) handleAdminGetSettings(w http.ResponseWriter, r *http.Request) 
 }
 
 type saveSettingsBody struct {
-	PicDir        string `json:"pic_dir"`
-	OpenListURL   string `json:"openlist_url"`
-	OpenListToken string `json:"openlist_token"` // empty = keep existing
-	ClearToken    bool   `json:"clear_token"`
-	OpenListDir   string `json:"openlist_dir"`
-	SiteName      string `json:"site_name"`
-	Announcement  string `json:"announcement"`
-	AutoCrop      bool   `json:"auto_crop"`
-	RateLimit     string `json:"rate_limit"`
-	RescanSec     int    `json:"rescan_sec"`
-	AIEnabled     bool   `json:"ai_enabled"`
-	AIProvider    string `json:"ai_provider"`
-	AIBaseURL     string `json:"ai_base_url"`
-	AIAPIKey      string `json:"ai_api_key"` // empty = keep existing
-	ClearAIKey    bool   `json:"clear_ai_key"`
-	AIModel       string `json:"ai_model"`
-	AIConcurrency int    `json:"ai_concurrency"`
-	AIDailyLimit  int    `json:"ai_daily_limit"`
+	PicDir           string `json:"pic_dir"`
+	OpenListURL      string `json:"openlist_url"`
+	OpenListToken    string `json:"openlist_token"` // empty = keep existing
+	ClearToken       bool   `json:"clear_token"`
+	OpenListDir      string `json:"openlist_dir"`
+	OpenListRedirect bool   `json:"openlist_redirect"`
+	SiteName         string `json:"site_name"`
+	Announcement     string `json:"announcement"`
+	AutoCrop         bool   `json:"auto_crop"`
+	RateLimit        string `json:"rate_limit"`
+	RescanSec        int    `json:"rescan_sec"`
+	AIEnabled        bool   `json:"ai_enabled"`
+	AIProvider       string `json:"ai_provider"`
+	AIBaseURL        string `json:"ai_base_url"`
+	AIAPIKey         string `json:"ai_api_key"` // empty = keep existing
+	ClearAIKey       bool   `json:"clear_ai_key"`
+	AIModel          string `json:"ai_model"`
+	AIConcurrency    int    `json:"ai_concurrency"`
+	AIDailyLimit     int    `json:"ai_daily_limit"`
 }
 
 func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request) {
@@ -620,22 +622,23 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	}
 	old := s.currentSettings()
 	cfg := effectiveSettings{
-		PicDir:        body.PicDir,
-		OpenListURL:   body.OpenListURL,
-		OpenListToken: old.OpenListToken,
-		OpenListDir:   body.OpenListDir,
-		SiteName:      body.SiteName,
-		Announcement:  body.Announcement,
-		AutoCrop:      body.AutoCrop,
-		RateLimit:     body.RateLimit,
-		RescanSec:     body.RescanSec,
-		AIEnabled:     body.AIEnabled,
-		AIProvider:    body.AIProvider,
-		AIBaseURL:     body.AIBaseURL,
-		AIAPIKey:      old.AIAPIKey,
-		AIModel:       body.AIModel,
-		AIConcurrency: body.AIConcurrency,
-		AIDailyLimit:  body.AIDailyLimit,
+		PicDir:           body.PicDir,
+		OpenListURL:      body.OpenListURL,
+		OpenListToken:    old.OpenListToken,
+		OpenListDir:      body.OpenListDir,
+		OpenListRedirect: body.OpenListRedirect,
+		SiteName:         body.SiteName,
+		Announcement:     body.Announcement,
+		AutoCrop:         body.AutoCrop,
+		RateLimit:        body.RateLimit,
+		RescanSec:        body.RescanSec,
+		AIEnabled:        body.AIEnabled,
+		AIProvider:       body.AIProvider,
+		AIBaseURL:        body.AIBaseURL,
+		AIAPIKey:         old.AIAPIKey,
+		AIModel:          body.AIModel,
+		AIConcurrency:    body.AIConcurrency,
+		AIDailyLimit:     body.AIDailyLimit,
 	}
 	if body.AIAPIKey != "" {
 		cfg.AIAPIKey = body.AIAPIKey

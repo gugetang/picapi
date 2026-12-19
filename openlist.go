@@ -30,7 +30,11 @@ type openListConfig struct {
 
 type openListClient struct {
 	cfg  openListConfig
-	http *http.Client
+	http *http.Client // API calls (bounded by a total timeout)
+	// rawHTTP fetches signed image URLs. No total timeout: proxy
+	// streaming a large image may legitimately take a while; the
+	// request context (client disconnect) bounds it instead.
+	rawHTTP *http.Client
 
 	rawMu    sync.Mutex
 	rawCache map[string]rawEntry
@@ -53,6 +57,7 @@ func newOpenListClient(cfg openListConfig) *openListClient {
 	return &openListClient{
 		cfg:      cfg,
 		http:     &http.Client{Timeout: 30 * time.Second},
+		rawHTTP:  &http.Client{},
 		rawCache: map[string]rawEntry{},
 	}
 }
@@ -236,12 +241,20 @@ func (c *openListClient) scanImages(ctx context.Context) ([]*Image, error) {
 // cached until shortly before the signed URL expires (15 minutes at most,
 // earlier when the signature carries an expiry timestamp).
 func (c *openListClient) rawURL(ctx context.Context, remotePath string) (string, error) {
-	c.rawMu.Lock()
-	if e, ok := c.rawCache[remotePath]; ok && time.Now().Before(e.exp) {
+	return c.rawURLMode(ctx, remotePath, false)
+}
+
+// rawURLMode is rawURL with an option to bypass (and replace) the cache,
+// used to recover when a cached signed URL is rejected upstream (403).
+func (c *openListClient) rawURLMode(ctx context.Context, remotePath string, force bool) (string, error) {
+	if !force {
+		c.rawMu.Lock()
+		if e, ok := c.rawCache[remotePath]; ok && time.Now().Before(e.exp) {
+			c.rawMu.Unlock()
+			return e.url, nil
+		}
 		c.rawMu.Unlock()
-		return e.url, nil
 	}
-	c.rawMu.Unlock()
 
 	var data struct {
 		RawURL string `json:"raw_url"`
@@ -269,4 +282,55 @@ func (c *openListClient) rawURL(ctx context.Context, remotePath string) (string,
 	c.rawCache[remotePath] = rawEntry{url: data.RawURL, exp: exp}
 	c.rawMu.Unlock()
 	return data.RawURL, nil
+}
+
+// Browser-like headers for signed-URL fetches. Some cloud CDNs (115 in
+// particular) hotlink-protect their signed URLs: a browser following a
+// 302 from this site gets 403, while a server-side fetch that looks
+// like it came from the OpenList instance itself succeeds. The
+// Referer points at the OpenList origin, like its own web preview.
+const cloudFetchUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+	"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+func (c *openListClient) setCloudFetchHeaders(req *http.Request) {
+	req.Header.Set("User-Agent", cloudFetchUA)
+	req.Header.Set("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+	if c.cfg.BaseURL != "" {
+		req.Header.Set("Referer", c.cfg.BaseURL+"/")
+	}
+}
+
+// fetchRaw GETs the signed URL for remotePath server-side (proxy
+// streaming / processing), forwarding the client's Range header when
+// given. On an upstream 403 — stale signature or hotlink check — it
+// refreshes the signed URL once (bypassing the cache) and retries.
+// The caller owns resp.Body and must close it. A non-2xx final status
+// is returned as-is for the caller to map to an error.
+func (c *openListClient) fetchRaw(ctx context.Context, remotePath, rangeHeader string) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		raw, err := c.rawURLMode(ctx, remotePath, attempt > 0)
+		if err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+		if err != nil {
+			return nil, err
+		}
+		c.setCloudFetchHeaders(req)
+		if rangeHeader != "" {
+			req.Header.Set("Range", rangeHeader)
+		}
+		resp, err := c.rawHTTP.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode == http.StatusForbidden && attempt == 0 {
+			// Drain a little so the connection can be reused, then
+			// retry once with a freshly signed URL.
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+			resp.Body.Close()
+			continue
+		}
+		return resp, nil
+	}
 }

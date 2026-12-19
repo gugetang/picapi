@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -176,24 +177,49 @@ func TestOpenListServeRedirectAndProxy(t *testing.T) {
 			id = img.ID
 		}
 	}
+	// Default: proxy-streamed through this server (cloud CDNs may 403
+	// a browser following a 302 to the signed URL).
 	rec := get(t, h, "/v1/image/"+id)
-	if rec.Code != http.StatusFound {
-		t.Fatalf("cloud image status %d want 302", rec.Code)
-	}
-	loc := rec.Header().Get("Location")
-	if !strings.Contains(loc, "/raw/Images/") || !strings.Contains(loc, "sign=") {
-		t.Fatalf("redirect location %q", loc)
+	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
+		rec.Header().Get("Content-Type") != "image/jpeg" ||
+		rec.Header().Get("Location") != "" {
+		t.Fatalf("default cloud status %d type %s body %q loc %q",
+			rec.Code, rec.Header().Get("Content-Type"), rec.Body.String(),
+			rec.Header().Get("Location"))
 	}
 	// Second request reuses the cached raw_url.
 	_ = get(t, h, "/v1/image/"+id)
 	if mock.getCount.Load() != 1 {
 		t.Fatalf("fs/get called %d times, want 1 (cached)", mock.getCount.Load())
 	}
+	// ?proxy=1 stays as an explicit-proxy compatibility parameter.
 	rec = get(t, h, "/v1/image/"+id+"?proxy=1")
-	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
-		rec.Header().Get("Content-Type") != "image/jpeg" {
-		t.Fatalf("proxy status %d type %s body %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" {
+		t.Fatalf("proxy status %d body %q", rec.Code, rec.Body.String())
 	}
+	// ?redirect=1 opts into the 302 direct link.
+	rec = get(t, h, "/v1/image/"+id+"?redirect=1")
+	if rec.Code != http.StatusFound {
+		t.Fatalf("redirect=1 status %d want 302", rec.Code)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.Contains(loc, "/raw/Images/") || !strings.Contains(loc, "sign=") {
+		t.Fatalf("redirect location %q", loc)
+	}
+	// Admin switch on: default becomes 302, ?proxy=1 still proxies.
+	srv.cfgMu.Lock()
+	srv.cfgSet = true
+	srv.cfg.OpenListRedirect = true
+	srv.cfgMu.Unlock()
+	if rec := get(t, h, "/v1/image/"+id); rec.Code != http.StatusFound {
+		t.Fatalf("switch-on default status %d want 302", rec.Code)
+	}
+	if rec := get(t, h, "/v1/image/"+id+"?proxy=1"); rec.Code != 200 {
+		t.Fatalf("switch-on proxy=1 status %d want 200", rec.Code)
+	}
+	srv.cfgMu.Lock()
+	srv.cfg.OpenListRedirect = false
+	srv.cfgMu.Unlock()
 	rec = get(t, h, "/v1/image/"+id+"/meta")
 	var meta map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
@@ -253,5 +279,103 @@ func TestOpenListTokenAuth(t *testing.T) {
 	if img.Category != "写真集" || img.GalleryName != "户外" ||
 		strings.Join(img.Tags, "/") != "写真集/户外" {
 		t.Fatalf("relative mapping %s/%s tags %v", img.Category, img.GalleryName, img.Tags)
+	}
+}
+
+// TestCloudProxy403RetryRefreshesRawURL: the first signed URL is
+// rejected upstream with 403 (hotlink/signature check); the proxy must
+// refresh raw_url once (bypassing the cache) and succeed, sending
+// browser-like UA/Referer headers and forwarding Range.
+func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
+	var base string
+	var getCount, rawOld, rawNew atomic.Int32
+	var mu sync.Mutex
+	var seenUA, seenReferer, seenRange string
+	mux := http.NewServeMux()
+	write := func(w http.ResponseWriter, data any) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "message": "ok", "data": data})
+	}
+	mux.HandleFunc("POST /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Path == "/Images" {
+			write(w, map[string]any{"total": 1, "content": []olEntry{dirEntry("beauty")}})
+			return
+		}
+		write(w, map[string]any{"total": 1, "content": []olEntry{fileEntry("a.jpg")}})
+	})
+	mux.HandleFunc("POST /api/fs/get", func(w http.ResponseWriter, r *http.Request) {
+		n := getCount.Add(1)
+		sign := "old"
+		if n > 1 {
+			sign = "new"
+		}
+		write(w, map[string]any{"raw_url": base + "/raw/a.jpg?sign=" + sign})
+	})
+	mux.HandleFunc("GET /raw/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seenUA = r.Header.Get("User-Agent")
+		seenReferer = r.Header.Get("Referer")
+		seenRange = r.Header.Get("Range")
+		mu.Unlock()
+		if r.URL.Query().Get("sign") != "new" {
+			rawOld.Add(1)
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		rawNew.Add(1)
+		w.Header().Set("Content-Type", "image/jpeg")
+		http.ServeContent(w, r, "a.jpg", time.Unix(1700000000, 0),
+			strings.NewReader("JPEGDATA"))
+	})
+	olSrv := httptest.NewServer(mux)
+	t.Cleanup(olSrv.Close)
+	base = olSrv.URL
+
+	client := newOpenListClient(openListConfig{BaseURL: olSrv.URL, Token: "tok", Dir: "/Images"})
+	store := NewStore("")
+	store.openlist = client
+	if err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	srv := &server{store: store, openlist: client, siteName: "测试站", dataDir: t.TempDir()}
+	h := srv.routes(newRateLimiter(1000, time.Minute))
+	id := store.Images()[0].ID
+
+	// Full proxy fetch: 403 on the cached/first URL, refresh, succeed.
+	rec := get(t, h, "/api/beauty")
+	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" {
+		t.Fatalf("tag suffix proxy status %d body %q", rec.Code, rec.Body.String())
+	}
+	if getCount.Load() != 2 || rawOld.Load() != 1 || rawNew.Load() != 1 {
+		t.Fatalf("fs/get=%d rawOld=%d rawNew=%d, want 2/1/1",
+			getCount.Load(), rawOld.Load(), rawNew.Load())
+	}
+	mu.Lock()
+	ua, referer := seenUA, seenReferer
+	mu.Unlock()
+	if !strings.Contains(ua, "Mozilla/5.0") || referer != olSrv.URL+"/" {
+		t.Fatalf("upstream headers UA=%q Referer=%q", ua, referer)
+	}
+
+	// Range is forwarded and the partial response streamed back.
+	req := httptest.NewRequest(http.MethodGet, "/v1/image/"+id, nil)
+	req.Header.Set("Range", "bytes=0-3")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent || rec.Body.String() != "JPEG" ||
+		!strings.HasPrefix(rec.Header().Get("Content-Range"), "bytes 0-3/") {
+		t.Fatalf("range status %d body %q cr %q",
+			rec.Code, rec.Body.String(), rec.Header().Get("Content-Range"))
+	}
+	mu.Lock()
+	rng := seenRange
+	mu.Unlock()
+	if rng != "bytes=0-3" {
+		t.Fatalf("forwarded Range %q", rng)
+	}
+	// The refreshed URL is cached now: no more fs/get calls.
+	if getCount.Load() != 2 {
+		t.Fatalf("fs/get=%d want 2 (refreshed URL cached)", getCount.Load())
 	}
 }

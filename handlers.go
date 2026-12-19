@@ -71,6 +71,15 @@ func (s *server) announcementValue() string {
 	return s.announcement
 }
 
+// cloudRedirectValue reports the admin "云盘直链跳转" switch. Default
+// off: cloud images are proxy-streamed, since some cloud CDNs reject
+// hotlinked signed URLs (403) when a browser follows a 302.
+func (s *server) cloudRedirectValue() bool {
+	s.cfgMu.RLock()
+	defer s.cfgMu.RUnlock()
+	return s.cfgSet && s.cfg.OpenListRedirect
+}
+
 func (s *server) autoCropValue() bool {
 	s.cfgMu.RLock()
 	defer s.cfgMu.RUnlock()
@@ -224,8 +233,10 @@ func (s *server) serveImageFile(w http.ResponseWriter, r *http.Request, img *Ima
 
 // serveImage serves one image from whichever source it came from,
 // applying ?crop=/?w= transforms (or AUTO_CROP) when requested; see
-// crop.go. Without a transform, cloud images redirect (302) to their
-// signed direct URL, or stream through this server when ?proxy=1.
+// crop.go. Without a transform, cloud images stream through this
+// server by default (proxy); ?redirect=1 — or the admin 云盘直链跳转
+// switch — 302s to the signed direct URL instead, and ?proxy=1 forces
+// proxying even when the switch is on.
 func (s *server) serveImage(w http.ResponseWriter, r *http.Request, img *Image, cache string) {
 	tr, err := s.parseTransform(r, img)
 	if err != nil {
@@ -262,26 +273,26 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		writeErr(w, http.StatusBadGateway, "cloud source unavailable")
 		return
 	}
-	raw, err := ol.rawURL(r.Context(), img.RemotePath)
-	if err != nil {
-		writeErr(w, http.StatusBadGateway, "cannot resolve cloud image")
-		return
+	q := r.URL.Query()
+	redirect := q.Get("redirect") == "1" || s.cloudRedirectValue()
+	if q.Get("proxy") == "1" {
+		redirect = false // explicit proxy wins over redirect/switch
 	}
-	if r.URL.Query().Get("proxy") != "1" {
+	if redirect {
+		raw, err := ol.rawURL(r.Context(), img.RemotePath)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, "cannot resolve cloud image")
+			return
+		}
 		// The signed URL expires, so the redirect itself must not be cached.
 		w.Header().Set("Cache-Control", "no-cache")
 		http.Redirect(w, r, raw, http.StatusFound)
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, raw, nil)
-	if err != nil {
-		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")
-		return
-	}
-	if rng := r.Header.Get("Range"); rng != "" {
-		req.Header.Set("Range", rng)
-	}
-	resp, err := ol.http.Do(req)
+	// Default: proxy-stream. fetchRaw sends browser-like UA/Referer
+	// headers (hotlink-protected CDNs 403 otherwise) and retries once
+	// with a refreshed signed URL on an upstream 403.
+	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")
 		return
@@ -292,13 +303,26 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Type", imageExts[img.Ext])
+	ct := resp.Header.Get("Content-Type")
+	if !strings.HasPrefix(ct, "image/") {
+		// Some CDNs serve images as octet-stream/text/plain; trust
+		// the indexed extension instead so browsers render inline.
+		ct = imageExts[img.Ext]
+	}
+	h.Set("Content-Type", ct)
 	h.Set("Cache-Control", cache)
+	h.Set("Accept-Ranges", "bytes")
 	if resp.ContentLength > 0 {
 		h.Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
 	}
 	if cr := resp.Header.Get("Content-Range"); cr != "" {
 		h.Set("Content-Range", cr)
+	}
+	if et := resp.Header.Get("ETag"); et != "" {
+		h.Set("ETag", et)
+	}
+	if lm := resp.Header.Get("Last-Modified"); lm != "" {
+		h.Set("Last-Modified", lm)
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
