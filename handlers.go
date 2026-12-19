@@ -297,6 +297,7 @@ func (s *server) serveOriginal(w http.ResponseWriter, r *http.Request, img *Imag
 	// remembers to use it directly for that file.
 	resp, err := ol.fetchRaw(r.Context(), img.RemotePath, r.Header.Get("Range"))
 	if err != nil {
+		log.Printf("cloud fetch %s error %v", img.RemotePath, err)
 		writeErr(w, http.StatusBadGateway, "cannot fetch cloud image")
 		return
 	}
