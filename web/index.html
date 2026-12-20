@@ -109,12 +109,6 @@ footer{border-top:1px solid #e3eef5;margin-top:36px;padding:20px 0;color:#5b7a90
 <div class="phead"><b>Photo Preview</b><span class="right"><span class="pid" id="previewId">id: —</span><button class="iconbtn" id="refreshBtnTop" title="刷新">↻</button></span></div>
 <div class="pwrap"><img id="previewImg" alt="随机图片预览"><span class="ptags" id="previewTags">random</span><button class="expand" id="expandBtn" title="打开原图">⤢</button></div>
 <div class="thumbrow"><div class="thumbs" id="thumbs"></div><div class="thumbbtns"><button id="moreThumbs" title="换一批">＋</button><button id="refreshBtn2" title="刷新">↻</button></div></div>
-<div class="pbar"><span class="pmeta" id="previewMeta"></span>
-<select id="orientation"><option value="">自动方向</option><option value="landscape">横屏</option><option value="portrait">竖屏</option></select>
-<input id="tagInput" placeholder="标签筛选" size="9">
-<button class="primary" id="refreshBtn">换一张</button>
-<button id="copyPreviewBtn">复制链接</button>
-<button id="downloadBtn">下载原图</button></div>
 </section>
 </div>
 <div class="wrap"><div class="stats" id="stats"></div></div>
@@ -151,17 +145,15 @@ $("apiRows").innerHTML=eps.map(([p,d],i)=>`<div class="eprow"><span class="getb"
 document.addEventListener("click",e=>{const b=e.target.closest("[data-copy]");if(b)copyText(b.dataset.copy,b)});
 let currentTag="",previewUrl="";
 async function loadPreview(){const p=new URLSearchParams({format:"json"});
-const o=$("orientation").value;if(o)p.set("orientation",o);
-const t=$("tagInput").value.trim()||currentTag;if(t)p.set("tag",t);
+if(currentTag)p.set("tag",currentTag);
 const t0=performance.now();
 try{const r=await fetch("/api/random?"+p);const ms=Math.round(performance.now()-t0);
 if(!r.ok)throw 0;const img=await r.json();
 previewUrl=img.url;$("previewImg").src=img.url;
 $("previewId").textContent="id: "+String(img.id).slice(0,6);
 $("previewTags").textContent=img.tags.length?img.tags.join(" / "):"random";
-$("previewMeta").textContent=`${img.width} × ${img.height}`+(img.tags.length?" · "+img.tags.map(x=>"#"+x).join(" "):"");
 $("respMs").textContent="~"+ms+"ms";$("ms0").textContent=ms+"ms";
-}catch(e){$("previewMeta").textContent="暂无符合条件的图片"}}
+}catch(e){}}
 async function loadThumbs(){try{const rs=await Promise.all([1,2,3,4].map(()=>fetch("/api/random?format=json").then(r=>r.json())));
 $("thumbs").innerHTML=rs.map(i=>`<img src="${i.url}" alt="">`).join("");
 [...$("thumbs").children].forEach((el,i)=>el.onclick=()=>{previewUrl=rs[i].url;$("previewImg").src=rs[i].url;
@@ -169,14 +161,11 @@ $("previewId").textContent="id: "+String(rs[i].id).slice(0,6);
 $("previewTags").textContent=rs[i].tags.length?rs[i].tags.join(" / "):"random"});}catch(e){}}
 $("snippet").textContent=`const img = await fetch\n('${origin}/api/random?format=json')\n  .then(r => r.json())`;
 $("copySnippet").onclick=e=>copyText($("snippet").textContent,e.target);
-$("refreshBtn").onclick=loadPreview;$("refreshBtnTop").onclick=loadPreview;$("refreshBtn2").onclick=loadPreview;
+$("refreshBtnTop").onclick=loadPreview;$("refreshBtn2").onclick=loadPreview;
 $("moreThumbs").onclick=loadThumbs;
 $("previewImg").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
 $("expandBtn").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
-$("copyPreviewBtn").onclick=e=>previewUrl&&copyText(origin+previewUrl,e.target);
-$("downloadBtn").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
-$("orientation").onchange=loadPreview;$("tagInput").onchange=loadPreview;
-function setTag(n){currentTag=currentTag===n?"":n;$("tagInput").value=currentTag;
+function setTag(n){currentTag=currentTag===n?"":n;
 document.querySelectorAll("[data-hot-tag]").forEach(el=>el.classList.toggle("on",el.dataset.hotTag===currentTag));loadPreview()}
 async function init(){const cfg=await(await fetch("/api/site-config")).json();
 document.title=cfg.name;$("siteName").textContent=cfg.name;
