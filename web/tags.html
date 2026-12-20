@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>if(localStorage.getItem("picapi-view")==="desktop")document.querySelector("meta[name=viewport]").setAttribute("content","width=1200")</script>
+<script>if(localStorage.getItem("picapi-view")==="desktop")document.querySelector("meta[name=viewport]").setAttribute("content","width=1200, initial-scale="+(Math.min(screen.width,innerWidth)/1200)+", minimum-scale="+(Math.min(screen.width,innerWidth)/1200)+", maximum-scale=3")</script>
 <title>全部标签 · 图片 API</title>
 <style>
 :root{
