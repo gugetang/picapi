@@ -310,7 +310,7 @@ meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也�
 | 接口 | 说明 |
 |---|---|
 | `GET /random` | 随机图片，按 UA 自动横竖屏 |
-| `GET /pc` / `GET /mobile` | 随机横屏 / 竖屏 |
+| `GET /api/pc` / `GET /api/mobile` | 随机横屏 / 竖屏 |
 | `GET /api/random` | 同 `/random` |
 | `GET /api/random` | 兼容别名 |
 | `GET /api/{slug}` | 英文后缀随机图，如 `/api/beauty`（美女）、`/api/scenery`（风景）、`/api/sky`（天空）；内置常用文件夹标签中英别名表（见下），文件夹名本身是英文时直接匹配（大小写不敏感、空格/下划线等价连字符），中文后缀仍兼容；精确匹配优先，其次包含匹配；全部按 UA 自适应横竖屏，无对应方向回退任意方向；名称不存在返回 404 并提示可用英文后缀示例 |

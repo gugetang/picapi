@@ -58,6 +58,8 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.Handle("GET /pc", api(s.randomHandler("landscape")))
 	mux.Handle("GET /mobile", api(s.randomHandler("portrait")))
 	mux.Handle("GET /api/random", api(s.randomHandler("")))
+	mux.Handle("GET /api/pc", api(s.randomHandler("landscape")))
+	mux.Handle("GET /api/mobile", api(s.randomHandler("portrait")))
 	// English slug suffixes, e.g. /api/beauty /api/scenery /api/sky
 	// (alias table in aliases.go; Chinese suffixes still work). Literal
 	// routes above (/api/random, /api/categories) take precedence over

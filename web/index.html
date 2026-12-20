@@ -333,7 +333,7 @@ footer nav a{color:var(--muted)}
   <table>
     <tr><th>接口</th><th>说明</th></tr>
     <tr><td><code>GET /random</code></td><td>随机图片，按设备自动选横竖屏</td></tr>
-    <tr><td><code>GET /pc</code> / <code>GET /mobile</code></td><td>随机横屏 / 竖屏图片</td></tr>
+    <tr><td><code>GET /api/pc</code> / <code>GET /api/mobile</code></td><td>随机横屏 / 竖屏图片</td></tr>
     <tr><td><code>GET /api/random</code></td><td>同 /random，支持全部筛选参数</td></tr>
     <tr><td><code>GET /api/beauty</code>、<code>GET /api/scenery</code>、<code>GET /api/sky</code></td><td>英文后缀：按文件夹标签随机出图（内置中英别名表，实际可用后缀以图库文件夹名为准），全部按设备自适应横竖屏</td></tr>
     <tr><td><code>GET /api/image/{id}</code></td><td>按 id 取原图</td></tr>
@@ -426,8 +426,8 @@ function linkRow(name,path,sub){
 }
 const apiList=[
   ["▦","#7c3aed","随机图片","获取一张随机图片","/api/random",["JSON","直链"],"按设备自适应横竖屏"],
-  ["▦","#0d9488","横屏随机","桌面端横图","/pc",["直链"],"landscape 方向"],
-  ["▦","#db2777","竖屏随机","移动端竖图","/mobile",["直链"],"portrait 方向"],
+  ["▦","#0d9488","横屏随机","桌面端横图","/api/pc",["直链"],"landscape 方向"],
+  ["▦","#db2777","竖屏随机","移动端竖图","/api/mobile",["直链"],"portrait 方向"],
   ["#","#d97706","按标签随机","英文后缀出图","/api/scenery",["JSON","直链"],"如 /api/beauty、/api/sky"],
   ["☰","#2563eb","全部标签","标签与数量","/api/tags",["JSON"],"文件夹即标签"],
   ["▦","#0891b2","随机图集","整个文件夹图集","/api/gallery/random",["JSON"],"含子级图片"],
