@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>if(localStorage.getItem("picapi-view")==="desktop")document.querySelector("meta[name=viewport]").setAttribute("content","width=1200")</script>
 <title>图片 API</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#0b2239;background:#fff;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -96,7 +97,7 @@ footer{border-top:1px solid #e3eef5;margin-top:36px;padding:20px 0;color:#5b7a90
 <header><div class="wrap hbar">
 <a class="brand" href="/"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4 M9 9h.01"/></svg></span><h1 id="siteName">AlicloudPicAPI</h1><span class="badge02">02</span></a>
 <nav class="main"><a class="active" href="/" data-i18n="navOverview">概览</a><a href="/docs" data-i18n="navEndpoints">接口</a><a href="/tags" data-i18n="navImages">图片</a><a href="/tags" data-i18n="navTags">标签</a></nav>
-<div class="hright"><a class="gh" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a><a href="/docs" data-i18n="navDocs">文档</a><button class="langbtn" id="langToggle" title="切换语言 / Switch language">EN</button><a class="cta" href="/api/random" target="_blank" rel="noopener" data-i18n="cta">随机图片 →</a></div>
+<div class="hright"><a class="gh" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a><a href="/docs" data-i18n="navDocs">文档</a><button class="langbtn" id="viewToggle" title="切换手机版/桌面版">桌面版</button><button class="langbtn" id="langToggle" title="切换语言 / Switch language">EN</button><a class="cta" href="/api/random" target="_blank" rel="noopener" data-i18n="cta">随机图片 →</a></div>
 </div></header>
 <div class="setup-banner" id="setupBanner"><div class="wrap" data-i18n-html="setup">首次部署：请先注册管理员账号，<a href="/admin/register">去注册</a>，再在后台设置图片路径与云盘。</div></div>
 <div class="notice" id="notice"><div class="wrap" id="noticeText"></div></div>
@@ -156,7 +157,7 @@ document.querySelectorAll("[data-i18n-title]").forEach(el=>{const v=t[el.dataset
 $("langToggle").textContent=lang==="zh"?"EN":"中文";
 $("previewImg").alt=t.alt;
 renderEps();if(lastStats)renderStats();if(lastHot)renderHot();renderPreviewTags();renderFoot();}
-$("langToggle").onclick=()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem("picapi-lang",lang);applyLang()};
+$("viewToggle").textContent=localStorage.getItem("picapi-view")==="desktop"?"手机版":"桌面版";$("viewToggle").onclick=()=>{localStorage.setItem("picapi-view",localStorage.getItem("picapi-view")==="desktop"?"mobile":"desktop");location.reload()};$("langToggle").onclick=()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem("picapi-lang",lang);applyLang()};
 function renderPreviewTags(){$("previewTags").textContent=lastPreviewTags&&lastPreviewTags.length?lastPreviewTags.map(tagLabel).join(" / "):tagLabel("random")}
 function renderFoot(){if(siteName)$("footCopy").textContent="© "+new Date().getFullYear()+" "+siteName+(lang==="zh"?" · 作者 Alilang":" · by Alilang")}
 $("heroUrl").textContent=origin+"/api/random";
