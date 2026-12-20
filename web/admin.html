@@ -201,6 +201,7 @@ input[type=text],input[type=password],input[type=number],textarea,select{width:1
     <label class="check" style="margin-top:14px"><input type="checkbox" id="autoCrop"> 按设备自动裁剪（手机横图裁竖版、电脑竖图裁横版）</label>
     <label>限流 <span class="hint">次数/秒，如 100/300</span></label><input type="text" id="rateLimit">
     <label>重扫间隔（秒）</label><input type="number" id="rescanSec" min="5" max="86400">
+    <label>首页预览自动切换（秒） <span class="hint">默认 5，0 关闭</span></label><input type="number" id="previewIntervalSec" min="0" max="3600">
     <div style="margin-top:18px"><button class="primary" id="saveBtn">保存并重新扫描</button></div>
     <div class="tip" id="saveTip"></div>
   </div>
@@ -268,6 +269,7 @@ async function loadSettings(){
   $('autoCrop').checked=!!s.auto_crop;
   $('rateLimit').value=s.rate_limit||'';
   $('rescanSec').value=s.rescan_sec||60;
+  $('previewIntervalSec').value=(s.preview_interval_sec==null?5:s.preview_interval_sec);
   $('aiEnabled').checked=!!s.ai_enabled;
   $('aiProvider').value=s.ai_provider||'openai';
   $('aiBaseUrl').value=s.ai_base_url||'';
@@ -309,6 +311,7 @@ $('saveBtn').onclick=async()=>{
     site_name:$('siteName').value,announcement:$('announcement').value,
     auto_crop:$('autoCrop').checked,rate_limit:$('rateLimit').value,
     rescan_sec:parseInt($('rescanSec').value,10)||60,
+    preview_interval_sec:parseInt($('previewIntervalSec').value,10)||0,
     ai_enabled:$('aiEnabled').checked,ai_provider:$('aiProvider').value,
     ai_base_url:$('aiBaseUrl').value,ai_api_key:$('aiApiKey').value,
     clear_ai_key:$('clearAiKey').checked,ai_model:$('aiModel').value,

@@ -148,12 +148,12 @@ func splitCSV(s string) []string {
 }
 
 type filter struct {
-	orientation string
+	orientation       string
 	strictOrientation bool // explicit ?orientation= or /pc /mobile: unknown excluded; UA-adaptive: unknown included
-	includeTags []string
-	excludeTags []string
-	includeCats []string
-	excludeCats []string
+	includeTags       []string
+	excludeTags       []string
+	includeCats       []string
+	excludeCats       []string
 }
 
 func parseFilter(r *http.Request, defaultOrientation string) filter {
@@ -843,7 +843,8 @@ func (s *server) handleSiteConfig(w http.ResponseWriter, r *http.Request) {
 			"images": images, "galleries": galleries,
 			"categories": categories, "tags": tags,
 		},
-		"ai": s.aiProgress(),
+		"preview_interval_sec": s.currentSettings().PreviewIntervalSec,
+		"ai":                   s.aiProgress(),
 	})
 }
 

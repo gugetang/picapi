@@ -554,25 +554,26 @@ func (s *server) applySettings(cfg effectiveSettings) error {
 // settingsView is what the admin page sees: secrets only as set-flags.
 func settingsView(cfg effectiveSettings) map[string]any {
 	return map[string]any{
-		"pic_dir":            cfg.PicDir,
-		"openlist_url":       cfg.OpenListURL,
-		"openlist_token_set": cfg.OpenListToken != "",
-		"openlist_dir":       cfg.OpenListDir,
-		"openlist_redirect":  cfg.OpenListRedirect,
-		"cache_enabled":      cfg.CacheEnabled,
-		"cache_max_gb":       cfg.CacheMaxGB,
-		"site_name":          cfg.SiteName,
-		"announcement":       cfg.Announcement,
-		"auto_crop":          cfg.AutoCrop,
-		"rate_limit":         cfg.RateLimit,
-		"rescan_sec":         cfg.RescanSec,
-		"ai_enabled":         cfg.AIEnabled,
-		"ai_provider":        cfg.AIProvider,
-		"ai_base_url":        cfg.AIBaseURL,
-		"ai_api_key_set":     cfg.AIAPIKey != "",
-		"ai_model":           cfg.AIModel,
-		"ai_concurrency":     cfg.AIConcurrency,
-		"ai_daily_limit":     cfg.AIDailyLimit,
+		"pic_dir":              cfg.PicDir,
+		"openlist_url":         cfg.OpenListURL,
+		"openlist_token_set":   cfg.OpenListToken != "",
+		"openlist_dir":         cfg.OpenListDir,
+		"openlist_redirect":    cfg.OpenListRedirect,
+		"cache_enabled":        cfg.CacheEnabled,
+		"cache_max_gb":         cfg.CacheMaxGB,
+		"site_name":            cfg.SiteName,
+		"announcement":         cfg.Announcement,
+		"auto_crop":            cfg.AutoCrop,
+		"rate_limit":           cfg.RateLimit,
+		"rescan_sec":           cfg.RescanSec,
+		"preview_interval_sec": cfg.PreviewIntervalSec,
+		"ai_enabled":           cfg.AIEnabled,
+		"ai_provider":          cfg.AIProvider,
+		"ai_base_url":          cfg.AIBaseURL,
+		"ai_api_key_set":       cfg.AIAPIKey != "",
+		"ai_model":             cfg.AIModel,
+		"ai_concurrency":       cfg.AIConcurrency,
+		"ai_daily_limit":       cfg.AIDailyLimit,
 	}
 }
 
@@ -609,27 +610,28 @@ func (s *server) handleAdminClearCache(w http.ResponseWriter, r *http.Request) {
 }
 
 type saveSettingsBody struct {
-	PicDir           string `json:"pic_dir"`
-	OpenListURL      string `json:"openlist_url"`
-	OpenListToken    string `json:"openlist_token"` // empty = keep existing
-	ClearToken       bool   `json:"clear_token"`
-	OpenListDir      string `json:"openlist_dir"`
-	OpenListRedirect bool   `json:"openlist_redirect"`
-	CacheEnabled     bool   `json:"cache_enabled"`
-	CacheMaxGB       int    `json:"cache_max_gb"`
-	SiteName         string `json:"site_name"`
-	Announcement     string `json:"announcement"`
-	AutoCrop         bool   `json:"auto_crop"`
-	RateLimit        string `json:"rate_limit"`
-	RescanSec        int    `json:"rescan_sec"`
-	AIEnabled        bool   `json:"ai_enabled"`
-	AIProvider       string `json:"ai_provider"`
-	AIBaseURL        string `json:"ai_base_url"`
-	AIAPIKey         string `json:"ai_api_key"` // empty = keep existing
-	ClearAIKey       bool   `json:"clear_ai_key"`
-	AIModel          string `json:"ai_model"`
-	AIConcurrency    int    `json:"ai_concurrency"`
-	AIDailyLimit     int    `json:"ai_daily_limit"`
+	PicDir             string `json:"pic_dir"`
+	OpenListURL        string `json:"openlist_url"`
+	OpenListToken      string `json:"openlist_token"` // empty = keep existing
+	ClearToken         bool   `json:"clear_token"`
+	OpenListDir        string `json:"openlist_dir"`
+	OpenListRedirect   bool   `json:"openlist_redirect"`
+	CacheEnabled       bool   `json:"cache_enabled"`
+	CacheMaxGB         int    `json:"cache_max_gb"`
+	SiteName           string `json:"site_name"`
+	Announcement       string `json:"announcement"`
+	AutoCrop           bool   `json:"auto_crop"`
+	RateLimit          string `json:"rate_limit"`
+	RescanSec          int    `json:"rescan_sec"`
+	PreviewIntervalSec int    `json:"preview_interval_sec"`
+	AIEnabled          bool   `json:"ai_enabled"`
+	AIProvider         string `json:"ai_provider"`
+	AIBaseURL          string `json:"ai_base_url"`
+	AIAPIKey           string `json:"ai_api_key"` // empty = keep existing
+	ClearAIKey         bool   `json:"clear_ai_key"`
+	AIModel            string `json:"ai_model"`
+	AIConcurrency      int    `json:"ai_concurrency"`
+	AIDailyLimit       int    `json:"ai_daily_limit"`
 }
 
 func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request) {
@@ -645,25 +647,26 @@ func (s *server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	}
 	old := s.currentSettings()
 	cfg := effectiveSettings{
-		PicDir:           body.PicDir,
-		OpenListURL:      body.OpenListURL,
-		OpenListToken:    old.OpenListToken,
-		OpenListDir:      body.OpenListDir,
-		OpenListRedirect: body.OpenListRedirect,
-		CacheEnabled:     body.CacheEnabled,
-		CacheMaxGB:       body.CacheMaxGB,
-		SiteName:         body.SiteName,
-		Announcement:     body.Announcement,
-		AutoCrop:         body.AutoCrop,
-		RateLimit:        body.RateLimit,
-		RescanSec:        body.RescanSec,
-		AIEnabled:        body.AIEnabled,
-		AIProvider:       body.AIProvider,
-		AIBaseURL:        body.AIBaseURL,
-		AIAPIKey:         old.AIAPIKey,
-		AIModel:          body.AIModel,
-		AIConcurrency:    body.AIConcurrency,
-		AIDailyLimit:     body.AIDailyLimit,
+		PicDir:             body.PicDir,
+		OpenListURL:        body.OpenListURL,
+		OpenListToken:      old.OpenListToken,
+		OpenListDir:        body.OpenListDir,
+		OpenListRedirect:   body.OpenListRedirect,
+		CacheEnabled:       body.CacheEnabled,
+		CacheMaxGB:         body.CacheMaxGB,
+		SiteName:           body.SiteName,
+		Announcement:       body.Announcement,
+		AutoCrop:           body.AutoCrop,
+		RateLimit:          body.RateLimit,
+		RescanSec:          body.RescanSec,
+		PreviewIntervalSec: body.PreviewIntervalSec,
+		AIEnabled:          body.AIEnabled,
+		AIProvider:         body.AIProvider,
+		AIBaseURL:          body.AIBaseURL,
+		AIAPIKey:           old.AIAPIKey,
+		AIModel:            body.AIModel,
+		AIConcurrency:      body.AIConcurrency,
+		AIDailyLimit:       body.AIDailyLimit,
 	}
 	if body.AIAPIKey != "" {
 		cfg.AIAPIKey = body.AIAPIKey

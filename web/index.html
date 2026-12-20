@@ -183,6 +183,8 @@ $("hotTags").innerHTML=hot.tags.map(t=>`<button class="chip" data-hot-tag="${esc
 +`<a class="chip" href="/tags">+ All</a>`;
 document.querySelectorAll("[data-hot-tag]").forEach(el=>el.onclick=()=>setTag(el.dataset.hotTag));
 loadPreview();loadThumbs();
+const pv=cfg.preview_interval_sec==null?5:cfg.preview_interval_sec;
+if(pv>0)setInterval(()=>{if(!document.hidden){loadPreview();loadThumbs()}},pv*1000);
 eps.slice(1).forEach(async([p],i)=>{const t0=performance.now();try{await fetch(p+(p.includes("tags")?"":"?format=json"));$("ms"+(i+1)).textContent=Math.round(performance.now()-t0)+"ms"}catch(e){}});}
 init();
 $("feedbackLink").onclick=e=>{e.preventDefault();$("feedbackModal").classList.add("open")};

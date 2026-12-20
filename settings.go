@@ -25,25 +25,26 @@ import (
 // set in the UI" (fall back to env/default) from an explicitly saved
 // empty value (e.g. pic_dir "" means cloud-only).
 type storedSettings struct {
-	PicDir           *string `json:"pic_dir,omitempty"`
-	OpenListURL      *string `json:"openlist_url,omitempty"`
-	OpenListToken    *string `json:"openlist_token,omitempty"`
-	OpenListDir      *string `json:"openlist_dir,omitempty"`
-	OpenListRedirect *bool   `json:"openlist_redirect,omitempty"`
-	CacheEnabled     *bool   `json:"cache_enabled,omitempty"`
-	CacheMaxGB       *int    `json:"cache_max_gb,omitempty"`
-	SiteName         *string `json:"site_name,omitempty"`
-	Announcement     *string `json:"announcement,omitempty"`
-	AutoCrop         *bool   `json:"auto_crop,omitempty"`
-	RateLimit        *string `json:"rate_limit,omitempty"`
-	RescanSec        *int    `json:"rescan_sec,omitempty"`
-	AIEnabled        *bool   `json:"ai_enabled,omitempty"`
-	AIProvider       *string `json:"ai_provider,omitempty"`
-	AIBaseURL        *string `json:"ai_base_url,omitempty"`
-	AIAPIKey         *string `json:"ai_api_key,omitempty"`
-	AIModel          *string `json:"ai_model,omitempty"`
-	AIConcurrency    *int    `json:"ai_concurrency,omitempty"`
-	AIDailyLimit     *int    `json:"ai_daily_limit,omitempty"`
+	PicDir             *string `json:"pic_dir,omitempty"`
+	OpenListURL        *string `json:"openlist_url,omitempty"`
+	OpenListToken      *string `json:"openlist_token,omitempty"`
+	OpenListDir        *string `json:"openlist_dir,omitempty"`
+	OpenListRedirect   *bool   `json:"openlist_redirect,omitempty"`
+	CacheEnabled       *bool   `json:"cache_enabled,omitempty"`
+	CacheMaxGB         *int    `json:"cache_max_gb,omitempty"`
+	SiteName           *string `json:"site_name,omitempty"`
+	Announcement       *string `json:"announcement,omitempty"`
+	AutoCrop           *bool   `json:"auto_crop,omitempty"`
+	RateLimit          *string `json:"rate_limit,omitempty"`
+	RescanSec          *int    `json:"rescan_sec,omitempty"`
+	PreviewIntervalSec *int    `json:"preview_interval_sec,omitempty"`
+	AIEnabled          *bool   `json:"ai_enabled,omitempty"`
+	AIProvider         *string `json:"ai_provider,omitempty"`
+	AIBaseURL          *string `json:"ai_base_url,omitempty"`
+	AIAPIKey           *string `json:"ai_api_key,omitempty"`
+	AIModel            *string `json:"ai_model,omitempty"`
+	AIConcurrency      *int    `json:"ai_concurrency,omitempty"`
+	AIDailyLimit       *int    `json:"ai_daily_limit,omitempty"`
 }
 
 // effectiveSettings is the resolved configuration actually in use.
@@ -58,13 +59,14 @@ type effectiveSettings struct {
 	OpenListRedirect bool
 	// Local disk cache of cloud originals (see cache.go). Default on,
 	// 10GB cap with LRU eviction.
-	CacheEnabled bool
-	CacheMaxGB   int
-	SiteName     string
-	Announcement string
-	AutoCrop     bool
-	RateLimit    string
-	RescanSec    int
+	CacheEnabled       bool
+	CacheMaxGB         int
+	SiteName           string
+	Announcement       string
+	AutoCrop           bool
+	RateLimit          string
+	RescanSec          int
+	PreviewIntervalSec int // homepage preview auto-rotate seconds, 0=off
 	// AI image tagging (see ai.go). Provider is "openai" (OpenAI
 	// compatible chat completions) or "anthropic" (Claude Messages API).
 	AIEnabled     bool
@@ -105,28 +107,33 @@ func envSettings() effectiveSettings {
 	if rate == "" {
 		rate = "100/300"
 	}
+	previewInterval, _ := strconv.Atoi(env("PREVIEW_INTERVAL_SEC", "5"))
+	if previewInterval < 0 {
+		previewInterval = 5
+	}
 	aiConcurrency, _ := strconv.Atoi(env("AI_CONCURRENCY", "2"))
 	aiDailyLimit, _ := strconv.Atoi(env("AI_DAILY_LIMIT", "0"))
 	return effectiveSettings{
-		PicDir:           picDir,
-		OpenListURL:      os.Getenv("OPENLIST_URL"),
-		OpenListToken:    os.Getenv("OPENLIST_TOKEN"),
-		OpenListDir:      env("OPENLIST_DIR", "/"),
-		OpenListRedirect: os.Getenv("OPENLIST_REDIRECT") == "1" || os.Getenv("OPENLIST_REDIRECT") == "true",
-		CacheEnabled:     os.Getenv("CACHE_ENABLED") != "0" && os.Getenv("CACHE_ENABLED") != "false",
-		CacheMaxGB:       cacheMaxGBEnv(),
-		SiteName:         env("SITE_NAME", "Alilang 图片 API"),
-		Announcement:     env("SITE_ANNOUNCEMENT", ""),
-		AutoCrop:         os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
-		RateLimit:        rate,
-		RescanSec:        rescanSec,
-		AIEnabled:        os.Getenv("AI_ENABLED") == "1" || os.Getenv("AI_ENABLED") == "true",
-		AIProvider:       env("AI_PROVIDER", "openai"),
-		AIBaseURL:        os.Getenv("AI_BASE_URL"),
-		AIAPIKey:         os.Getenv("AI_API_KEY"),
-		AIModel:          os.Getenv("AI_MODEL"),
-		AIConcurrency:    aiConcurrency,
-		AIDailyLimit:     aiDailyLimit,
+		PicDir:             picDir,
+		OpenListURL:        os.Getenv("OPENLIST_URL"),
+		OpenListToken:      os.Getenv("OPENLIST_TOKEN"),
+		OpenListDir:        env("OPENLIST_DIR", "/"),
+		OpenListRedirect:   os.Getenv("OPENLIST_REDIRECT") == "1" || os.Getenv("OPENLIST_REDIRECT") == "true",
+		CacheEnabled:       os.Getenv("CACHE_ENABLED") != "0" && os.Getenv("CACHE_ENABLED") != "false",
+		CacheMaxGB:         cacheMaxGBEnv(),
+		SiteName:           env("SITE_NAME", "Alilang 图片 API"),
+		Announcement:       env("SITE_ANNOUNCEMENT", ""),
+		AutoCrop:           os.Getenv("AUTO_CROP") == "1" || os.Getenv("AUTO_CROP") == "true",
+		RateLimit:          rate,
+		RescanSec:          rescanSec,
+		PreviewIntervalSec: previewInterval,
+		AIEnabled:          os.Getenv("AI_ENABLED") == "1" || os.Getenv("AI_ENABLED") == "true",
+		AIProvider:         env("AI_PROVIDER", "openai"),
+		AIBaseURL:          os.Getenv("AI_BASE_URL"),
+		AIAPIKey:           os.Getenv("AI_API_KEY"),
+		AIModel:            os.Getenv("AI_MODEL"),
+		AIConcurrency:      aiConcurrency,
+		AIDailyLimit:       aiDailyLimit,
 	}
 }
 
@@ -207,6 +214,9 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 	if st.RescanSec != nil {
 		out.RescanSec = *st.RescanSec
 	}
+	if st.PreviewIntervalSec != nil {
+		out.PreviewIntervalSec = *st.PreviewIntervalSec
+	}
 	if st.AIEnabled != nil {
 		out.AIEnabled = *st.AIEnabled
 	}
@@ -235,25 +245,26 @@ func resolveSettings(base effectiveSettings, st storedSettings) effectiveSetting
 // admin saves from the UI, the saved values win over env on later starts.
 func (e effectiveSettings) toStored() storedSettings {
 	return storedSettings{
-		PicDir:           &e.PicDir,
-		OpenListURL:      &e.OpenListURL,
-		OpenListToken:    &e.OpenListToken,
-		OpenListDir:      &e.OpenListDir,
-		OpenListRedirect: &e.OpenListRedirect,
-		CacheEnabled:     &e.CacheEnabled,
-		CacheMaxGB:       &e.CacheMaxGB,
-		SiteName:         &e.SiteName,
-		Announcement:     &e.Announcement,
-		AutoCrop:         &e.AutoCrop,
-		RateLimit:        &e.RateLimit,
-		RescanSec:        &e.RescanSec,
-		AIEnabled:        &e.AIEnabled,
-		AIProvider:       &e.AIProvider,
-		AIBaseURL:        &e.AIBaseURL,
-		AIAPIKey:         &e.AIAPIKey,
-		AIModel:          &e.AIModel,
-		AIConcurrency:    &e.AIConcurrency,
-		AIDailyLimit:     &e.AIDailyLimit,
+		PicDir:             &e.PicDir,
+		OpenListURL:        &e.OpenListURL,
+		OpenListToken:      &e.OpenListToken,
+		OpenListDir:        &e.OpenListDir,
+		OpenListRedirect:   &e.OpenListRedirect,
+		CacheEnabled:       &e.CacheEnabled,
+		CacheMaxGB:         &e.CacheMaxGB,
+		SiteName:           &e.SiteName,
+		Announcement:       &e.Announcement,
+		AutoCrop:           &e.AutoCrop,
+		RateLimit:          &e.RateLimit,
+		RescanSec:          &e.RescanSec,
+		PreviewIntervalSec: &e.PreviewIntervalSec,
+		AIEnabled:          &e.AIEnabled,
+		AIProvider:         &e.AIProvider,
+		AIBaseURL:          &e.AIBaseURL,
+		AIAPIKey:           &e.AIAPIKey,
+		AIModel:            &e.AIModel,
+		AIConcurrency:      &e.AIConcurrency,
+		AIDailyLimit:       &e.AIDailyLimit,
 	}
 }
 
@@ -306,6 +317,9 @@ func (e effectiveSettings) validate() error {
 	}
 	if e.CacheMaxGB < 1 || e.CacheMaxGB > 100000 {
 		return fmt.Errorf("缓存容量应在 1-100000 GB 之间")
+	}
+	if e.PreviewIntervalSec < 0 || e.PreviewIntervalSec > 3600 {
+		return fmt.Errorf("预览切换间隔应在 0-3600 秒之间（0 关闭）")
 	}
 	if e.RescanSec < 5 || e.RescanSec > 86400 {
 		return fmt.Errorf("重扫间隔应在 5-86400 秒之间")
@@ -418,6 +432,7 @@ func changedFields(old, new effectiveSettings) []string {
 	add("auto_crop", old.AutoCrop != new.AutoCrop)
 	add("rate_limit", old.RateLimit != new.RateLimit)
 	add("rescan_sec", old.RescanSec != new.RescanSec)
+	add("preview_interval_sec", old.PreviewIntervalSec != new.PreviewIntervalSec)
 	add("ai_enabled", old.AIEnabled != new.AIEnabled)
 	add("ai_provider", old.AIProvider != new.AIProvider)
 	add("ai_base_url", old.AIBaseURL != new.AIBaseURL)
