@@ -153,10 +153,10 @@ function render(){
 async function openPreview(name){
   $("modalTitle").textContent="标签："+name;
   $("modalGrid").innerHTML='<span class="muted">加载中…</span>';
-  $("modalRandom").href="/v1/random?tag="+encodeURIComponent(name);
-  $("modalRandomJson").href="/v1/random?tag="+encodeURIComponent(name)+"&format=json";
+  $("modalRandom").href="/api/random?tag="+encodeURIComponent(name);
+  $("modalRandomJson").href="/api/random?tag="+encodeURIComponent(name)+"&format=json";
   $("modal").classList.add("open");
-  const r=await fetch("/v1/tag/"+encodeURIComponent(name)+"/preview");
+  const r=await fetch("/api/tag/"+encodeURIComponent(name)+"/preview");
   if(!r.ok){$("modalGrid").innerHTML='<span class="muted">暂无预览</span>';return;}
   const data=await r.json();
   $("modalGrid").innerHTML=data.images.map(i=>
@@ -166,7 +166,7 @@ $("modalClose").onclick=()=>$("modal").classList.remove("open");
 $("modal").onclick=e=>{if(e.target.id==="modal")e.target.classList.remove("open");};
 $("search").oninput=render;
 (async()=>{
-  const data=await (await fetch("/v1/tags")).json();
+  const data=await (await fetch("/api/tags")).json();
   allTags=data.tags;
   render();
 })();

@@ -183,7 +183,7 @@ func TestOpenListServeRedirectAndProxy(t *testing.T) {
 	}
 	// Default: proxy-streamed through this server (cloud CDNs may 403
 	// a browser following a 302 to the signed URL).
-	rec := get(t, h, "/v1/image/"+id)
+	rec := get(t, h, "/api/image/"+id)
 	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
 		rec.Header().Get("Content-Type") != "image/jpeg" ||
 		rec.Header().Get("Location") != "" {
@@ -192,17 +192,17 @@ func TestOpenListServeRedirectAndProxy(t *testing.T) {
 			rec.Header().Get("Location"))
 	}
 	// Second request reuses the cached raw_url.
-	_ = get(t, h, "/v1/image/"+id)
+	_ = get(t, h, "/api/image/"+id)
 	if mock.getCount.Load() != 1 {
 		t.Fatalf("fs/get called %d times, want 1 (cached)", mock.getCount.Load())
 	}
 	// ?proxy=1 stays as an explicit-proxy compatibility parameter.
-	rec = get(t, h, "/v1/image/"+id+"?proxy=1")
+	rec = get(t, h, "/api/image/"+id+"?proxy=1")
 	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" {
 		t.Fatalf("proxy status %d body %q", rec.Code, rec.Body.String())
 	}
 	// ?redirect=1 opts into the 302 direct link.
-	rec = get(t, h, "/v1/image/"+id+"?redirect=1")
+	rec = get(t, h, "/api/image/"+id+"?redirect=1")
 	if rec.Code != http.StatusFound {
 		t.Fatalf("redirect=1 status %d want 302", rec.Code)
 	}
@@ -215,16 +215,16 @@ func TestOpenListServeRedirectAndProxy(t *testing.T) {
 	srv.cfgSet = true
 	srv.cfg.OpenListRedirect = true
 	srv.cfgMu.Unlock()
-	if rec := get(t, h, "/v1/image/"+id); rec.Code != http.StatusFound {
+	if rec := get(t, h, "/api/image/"+id); rec.Code != http.StatusFound {
 		t.Fatalf("switch-on default status %d want 302", rec.Code)
 	}
-	if rec := get(t, h, "/v1/image/"+id+"?proxy=1"); rec.Code != 200 {
+	if rec := get(t, h, "/api/image/"+id+"?proxy=1"); rec.Code != 200 {
 		t.Fatalf("switch-on proxy=1 status %d want 200", rec.Code)
 	}
 	srv.cfgMu.Lock()
 	srv.cfg.OpenListRedirect = false
 	srv.cfgMu.Unlock()
-	rec = get(t, h, "/v1/image/"+id+"/meta")
+	rec = get(t, h, "/api/image/"+id+"/meta")
 	var meta map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
 		t.Fatal(err)
@@ -233,11 +233,11 @@ func TestOpenListServeRedirectAndProxy(t *testing.T) {
 		t.Fatalf("meta %+v", meta)
 	}
 	// Random by merged top-folder category and by middle folder tag.
-	rec = get(t, h, "/v1/random?category=风景&format=json")
+	rec = get(t, h, "/api/random?category=风景&format=json")
 	if rec.Code != 200 {
 		t.Fatalf("random merged category status %d", rec.Code)
 	}
-	if rec = get(t, h, "/v1/random?tag=山水集&format=json"); rec.Code != 200 {
+	if rec = get(t, h, "/api/random?tag=山水集&format=json"); rec.Code != 200 {
 		t.Fatalf("random middle folder tag status %d", rec.Code)
 	}
 }
@@ -371,7 +371,7 @@ func TestCloudProxy403RetryRefreshesRawURL(t *testing.T) {
 	// request is now served locally (206 + Content-Range) without
 	// another upstream fetch. Upstream Range forwarding itself is
 	// covered by TestCloudProxy403FallsBackToDownloadProxyAndCaches.
-	req := httptest.NewRequest(http.MethodGet, "/v1/image/"+id, nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/image/"+id, nil)
 	req.Header.Set("Range", "bytes=0-3")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)

@@ -331,7 +331,7 @@ func (s *Store) buildIndex(images []*Image) {
 	for _, g := range galleryBy {
 		g.ImageCount = len(g.imageIDs)
 		g.coverID = g.imageIDs[0]
-		g.Cover = "/v1/image/" + g.coverID
+		g.Cover = "/api/image/" + g.coverID
 		galleries = append(galleries, g)
 	}
 	sort.Slice(galleries, func(i, j int) bool {

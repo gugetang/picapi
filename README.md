@@ -38,7 +38,7 @@ photos/
 
 ```bash
 curl -I http://localhost:8899/random        # 返回 200 即正常（云盘图默认代理流式出图）
-curl "http://localhost:8899/v1/site-config"  # 查看统计；needs_setup=true 表示尚未注册管理员
+curl "http://localhost:8899/api/site-config"  # 查看统计；needs_setup=true 表示尚未注册管理员
 ```
 
 ### 方式一：Docker Compose 拉镜像（推荐）
@@ -222,7 +222,7 @@ pic.example.com {
 （密码以 PBKDF2 哈希存 `DATA_DIR/admin.json`，权限 0600，不存明文）。
 注册完成后横幅消失、注册入口自动关闭，之后访问 `/admin` 只能登录；
 再次访问注册接口会返回「已初始化」。首页页脚有「设置」入口。
-`/v1/site-config` 的 `needs_setup` 字段表示是否尚未注册（`true` 未注册）。
+`/api/site-config` 的 `needs_setup` 字段表示是否尚未注册（`true` 未注册）。
 
 登录后可在页面里设置，保存后立即重新扫描索引生效、无需重启：
 
@@ -271,7 +271,7 @@ OpenList 在后台设置页配置即可，不需要在部署文件里填写；�
 
 可选功能，默认关闭。启用后后台逐张把图片（先缩到长边 512 再发，云盘图
 代理抓取后同样处理）送视觉模型识别，返回的标签与文件夹标签合并进索引：
-`/v1/tags`、`/api/beauty` 这类英文后缀、标签筛选都包含 AI 标签，图片
+`/api/tags`、`/api/beauty` 这类英文后缀、标签筛选都包含 AI 标签，图片
 meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也就是说
 不用手动建「美女」文件夹，AI 认出的美女图 `/api/beauty` 一样能出。
 
@@ -286,7 +286,7 @@ meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也�
 2 个自由标签。结果存 `DATA_DIR/ai-tags.json`（按路径 + 大小 + 修改
 时间），重启、重扫不重复识别，只有新图或改过的图才识别；失败最多
 重试 3 次（间隔退避）。识别进度（已识别 / 总数 / 待识别 / 失败 /
-今日调用）在 `/admin` 设置页和 `/v1/site-config` 的 `ai` 字段可见。
+今日调用）在 `/admin` 设置页和 `/api/site-config` 的 `ai` 字段可见。
 
 两种接法，都在 `/admin` 设置页配置（提供商、接口地址、API Key、模型、并发、单日上限）：
 
@@ -311,20 +311,20 @@ meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也�
 |---|---|
 | `GET /random` | 随机图片，按 UA 自动横竖屏 |
 | `GET /pc` / `GET /mobile` | 随机横屏 / 竖屏 |
-| `GET /v1/random` | 同 `/random` |
+| `GET /api/random` | 同 `/random` |
 | `GET /api/random` | 兼容别名 |
 | `GET /api/{slug}` | 英文后缀随机图，如 `/api/beauty`（美女）、`/api/scenery`（风景）、`/api/sky`（天空）；内置常用文件夹标签中英别名表（见下），文件夹名本身是英文时直接匹配（大小写不敏感、空格/下划线等价连字符），中文后缀仍兼容；精确匹配优先，其次包含匹配；全部按 UA 自适应横竖屏，无对应方向回退任意方向；名称不存在返回 404 并提示可用英文后缀示例 |
-| `GET /v1/image/{id}` | 按 id 取原图（云盘图默认代理流式返回；`?redirect=1` 或后台开启「云盘直链跳转」时 302 跳直链，`?proxy=1` 强制代理） |
-| `GET /v1/image/{id}/meta` | 元数据：id、宽高、方向、全部文件夹标签、直接父文件夹图集、顶层分类 |
-| `GET /v1/tags?q=` | 全部文件夹标签与图片数量，可搜索 |
-| `GET /v1/featured-tags?limit=20` | 按数量取精选标签 |
-| `GET /v1/tag/{name}/preview` | 该标签 6 张随机预览（id + url） |
-| `GET /v1/categories` / `GET /api/categories` | 兼容接口：顶层文件夹作为分类列表与数量 |
-| `GET /v1/galleries?limit=20&offset=0` | 文件夹图集分页（每文件夹一个，image_count 含子级），含 total / page / total_pages / has_prev / has_next；可加 `category`（顶层文件夹）、`tag`（路径任一文件夹）、`q` 筛选 |
-| `GET /v1/gallery/{id}?limit=100&offset=0` | 文件夹图集详情与该文件夹下全部图片列表 |
-| `GET /v1/gallery/random?category=` | 随机文件夹图集，`category` 为顶层文件夹 |
-| `GET /v1/site-config` | 站点名、公告、统计（图片 / 文件夹图集 / 顶层分类 / 标签数） |
-| `POST /v1/feedback` | 提交反馈 JSON `{name, contact, message}` |
+| `GET /api/image/{id}` | 按 id 取原图（云盘图默认代理流式返回；`?redirect=1` 或后台开启「云盘直链跳转」时 302 跳直链，`?proxy=1` 强制代理） |
+| `GET /api/image/{id}/meta` | 元数据：id、宽高、方向、全部文件夹标签、直接父文件夹图集、顶层分类 |
+| `GET /api/tags?q=` | 全部文件夹标签与图片数量，可搜索 |
+| `GET /api/featured-tags?limit=20` | 按数量取精选标签 |
+| `GET /api/tag/{name}/preview` | 该标签 6 张随机预览（id + url） |
+| `GET /api/categories` / `GET /api/categories` | 兼容接口：顶层文件夹作为分类列表与数量 |
+| `GET /api/galleries?limit=20&offset=0` | 文件夹图集分页（每文件夹一个，image_count 含子级），含 total / page / total_pages / has_prev / has_next；可加 `category`（顶层文件夹）、`tag`（路径任一文件夹）、`q` 筛选 |
+| `GET /api/gallery/{id}?limit=100&offset=0` | 文件夹图集详情与该文件夹下全部图片列表 |
+| `GET /api/gallery/random?category=` | 随机文件夹图集，`category` 为顶层文件夹 |
+| `GET /api/site-config` | 站点名、公告、统计（图片 / 文件夹图集 / 顶层分类 / 标签数） |
+| `POST /api/feedback` | 提交反馈 JSON `{name, contact, message}` |
 
 ### 英文后缀别名表（内置）
 
@@ -375,12 +375,12 @@ meta 的 `tags` 为合并结果，另有 `ai_tags` 单独列出 AI 标签。也�
 | `crop` | 中心裁剪比例：`portrait`（9:16）/ `landscape`（16:9）/ `1:1` / `9:16` / `16:9` / `4:3` / `3:4` 等任意比例，横图可裁竖版、竖图可裁横版；输出 JPEG |
 | `w` | 限宽缩放（等比，不放大），如 `w=1080`；可与 `crop` 组合，如 `?crop=9:16&w=1080` |
 
-`crop` / `w` 适用于所有出图接口（`/random`、`/pc`、`/mobile`、`/api/{slug}`、`/v1/image/{id}`），本地图与云盘图都可处理（云盘图代理抓取处理）。仅 jpg/png/gif 可解码处理（动画 gif 取首帧）；webp/avif 无法解码时原样出图并带响应头 `X-Crop: unsupported`，不报错。处理结果带缓存头并进内存 LRU 缓存，重复请求不重复计算。
+`crop` / `w` 适用于所有出图接口（`/random`、`/pc`、`/mobile`、`/api/{slug}`、`/api/image/{id}`），本地图与云盘图都可处理（云盘图代理抓取处理）。仅 jpg/png/gif 可解码处理（动画 gif 取首帧）；webp/avif 无法解码时原样出图并带响应头 `X-Crop: unsupported`，不报错。处理结果带缓存头并进内存 LRU 缓存，重复请求不重复计算。
 
 示例：
 
 ```bash
-curl "http://localhost:8899/v1/random?orientation=landscape&format=json"
+curl "http://localhost:8899/api/random?orientation=landscape&format=json"
 curl "http://localhost:8899/random?tag=山,水&exclude_category=人物" -o out.jpg
 curl "http://localhost:8899/api/beauty" -o out.jpg        # 英文后缀，自适应横竖屏
 curl "http://localhost:8899/api/scenery?format=json"      # 按文件夹标签，返回元数据

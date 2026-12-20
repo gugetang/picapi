@@ -22,7 +22,7 @@ import (
 // Image transform (crop / resize) support.
 //
 // Query parameters on any image-serving endpoint (/random, /pc, /mobile,
-// /api/{slug}, /v1/image/{id}):
+// /api/{slug}, /api/image/{id}):
 //
 //	?crop=portrait|landscape|1:1|9:16|16:9|4:3|3:4|...  center-crop to ratio
 //	?w=1080                                              limit width, keep ratio

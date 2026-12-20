@@ -102,7 +102,7 @@ func TestFilter(t *testing.T) {
 
 func TestRandomJSONAndStream(t *testing.T) {
 	_, h := testServer(t)
-	rec := get(t, h, "/v1/random?orientation=portrait&format=json")
+	rec := get(t, h, "/api/random?orientation=portrait&format=json")
 	if rec.Code != 200 {
 		t.Fatalf("random json status %d", rec.Code)
 	}
@@ -117,14 +117,14 @@ func TestRandomJSONAndStream(t *testing.T) {
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("/pc status %d type %s", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	if rec = get(t, h, "/v1/random?tag=不存在&format=json"); rec.Code != 404 {
+	if rec = get(t, h, "/api/random?tag=不存在&format=json"); rec.Code != 404 {
 		t.Fatalf("no match status %d want 404", rec.Code)
 	}
 }
 
 func TestGalleriesPagination(t *testing.T) {
 	_, h := testServer(t)
-	rec := get(t, h, "/v1/galleries?limit=2&offset=8")
+	rec := get(t, h, "/api/galleries?limit=2&offset=8")
 	var resp map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
@@ -141,16 +141,16 @@ func TestGalleriesPagination(t *testing.T) {
 func TestPathTraversalAndMeta(t *testing.T) {
 	srv, h := testServer(t)
 	for _, p := range []string{
-		"/v1/image/..%2f..%2fetc%2fpasswd",
-		"/v1/image/....//....//etc/passwd",
-		"/v1/image/nonexistent",
+		"/api/image/..%2f..%2fetc%2fpasswd",
+		"/api/image/....//....//etc/passwd",
+		"/api/image/nonexistent",
 	} {
 		if rec := get(t, h, p); rec.Code == 200 {
 			t.Errorf("%s returned 200", p)
 		}
 	}
 	img := srv.store.Images()[0]
-	rec := get(t, h, "/v1/image/"+img.ID+"/meta")
+	rec := get(t, h, "/api/image/"+img.ID+"/meta")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), img.ID) {
 		t.Fatalf("meta status %d body %s", rec.Code, rec.Body.String())
 	}
@@ -160,11 +160,11 @@ func TestRateLimit(t *testing.T) {
 	srv, _ := testServer(t)
 	h := srv.routes(newRateLimiter(3, time.Minute))
 	for i := 0; i < 3; i++ {
-		if rec := get(t, h, "/v1/site-config"); rec.Code != 200 {
+		if rec := get(t, h, "/api/site-config"); rec.Code != 200 {
 			t.Fatalf("request %d status %d", i, rec.Code)
 		}
 	}
-	rec := get(t, h, "/v1/site-config")
+	rec := get(t, h, "/api/site-config")
 	if rec.Code != 429 || rec.Header().Get("Retry-After") == "" {
 		t.Fatalf("over limit status %d retry-after %q", rec.Code, rec.Header().Get("Retry-After"))
 	}
@@ -178,13 +178,13 @@ func TestRateLimit(t *testing.T) {
 
 func TestPagesAndFeedback(t *testing.T) {
 	srv, h := testServer(t)
-	for _, p := range []string{"/", "/tags", "/healthz", "/v1/site-config", "/api/categories"} {
+	for _, p := range []string{"/", "/tags", "/healthz", "/api/site-config", "/api/categories"} {
 		if rec := get(t, h, p); rec.Code != 200 {
 			t.Errorf("%s status %d", p, rec.Code)
 		}
 	}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/v1/feedback",
+	req := httptest.NewRequest(http.MethodPost, "/api/feedback",
 		strings.NewReader(`{"name":"a","message":"hello"}`))
 	h.ServeHTTP(rec, req)
 	if rec.Code != 200 {
@@ -198,7 +198,7 @@ func TestPagesAndFeedback(t *testing.T) {
 
 func TestFolderTagModel(t *testing.T) {
 	srv, h := testServer(t)
-	// /v1/tags counts every folder name at any depth.
+	// /api/tags counts every folder name at any depth.
 	tagCounts := map[string]int{}
 	for _, tc := range srv.store.TagCounts() {
 		tagCounts[tc.Name] = tc.Count
@@ -240,7 +240,7 @@ func TestFolderTagModel(t *testing.T) {
 	}
 	// Gallery detail returns descendant images; meta tags list all folders
 	// and gallery is the direct parent folder.
-	rec := get(t, h, "/v1/gallery/"+byPath["风景"].ID)
+	rec := get(t, h, "/api/gallery/"+byPath["风景"].ID)
 	var detail map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &detail); err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestFolderTagModel(t *testing.T) {
 			a = img
 		}
 	}
-	rec = get(t, h, "/v1/image/"+a.ID+"/meta")
+	rec = get(t, h, "/api/image/"+a.ID+"/meta")
 	var meta map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
 		t.Fatal(err)

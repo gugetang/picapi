@@ -57,7 +57,6 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.Handle("GET /random", api(s.randomHandler("")))
 	mux.Handle("GET /pc", api(s.randomHandler("landscape")))
 	mux.Handle("GET /mobile", api(s.randomHandler("portrait")))
-	mux.Handle("GET /v1/random", api(s.randomHandler("")))
 	mux.Handle("GET /api/random", api(s.randomHandler("")))
 	// English slug suffixes, e.g. /api/beauty /api/scenery /api/sky
 	// (alias table in aliases.go; Chinese suffixes still work). Literal
@@ -65,19 +64,17 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	// this wildcard in ServeMux.
 	mux.Handle("GET /api/{name}", api(s.handleNamedRandom))
 
-	// v1 API.
-	mux.Handle("GET /v1/image/{id}", api(s.handleImage))
-	mux.Handle("GET /v1/image/{id}/meta", api(s.handleImageMeta))
-	mux.Handle("GET /v1/tags", api(s.handleTags))
-	mux.Handle("GET /v1/featured-tags", api(s.handleFeaturedTags))
-	mux.Handle("GET /v1/tag/{name}/preview", api(s.handleTagPreview))
-	mux.Handle("GET /v1/categories", api(s.handleCategories))
+	// API.
+	mux.Handle("GET /api/image/{id}", api(s.handleImage))
+	mux.Handle("GET /api/image/{id}/meta", api(s.handleImageMeta))
+	mux.Handle("GET /api/tags", api(s.handleTags))
+	mux.Handle("GET /api/featured-tags", api(s.handleFeaturedTags))
+	mux.Handle("GET /api/tag/{name}/preview", api(s.handleTagPreview))
 	mux.Handle("GET /api/categories", api(s.handleCategories))
-	mux.Handle("GET /v1/galleries", api(s.handleGalleries))
-	mux.Handle("GET /v1/gallery/random", api(s.handleGalleryRandom))
-	mux.Handle("GET /v1/gallery/{id}", api(s.handleGallery))
-	mux.Handle("GET /v1/site-config", api(s.handleSiteConfig))
-	mux.Handle("POST /v1/feedback", api(s.handleFeedback))
+	mux.Handle("GET /api/galleries", api(s.handleGalleries))
+	mux.Handle("GET /api/gallery/random", api(s.handleGalleryRandom))
+	mux.Handle("GET /api/gallery/{id}", api(s.handleGallery))
+	mux.Handle("GET /api/site-config", api(s.handleSiteConfig))
 	mux.Handle("POST /api/feedback", api(s.handleFeedback))
 
 	// Admin backend (first-run registration, login, settings, pickers).

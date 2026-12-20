@@ -149,6 +149,7 @@ func splitCSV(s string) []string {
 
 type filter struct {
 	orientation string
+	strictOrientation bool // explicit ?orientation= or /pc /mobile: unknown excluded; UA-adaptive: unknown included
 	includeTags []string
 	excludeTags []string
 	includeCats []string
@@ -160,6 +161,7 @@ func parseFilter(r *http.Request, defaultOrientation string) filter {
 	f := filter{orientation: defaultOrientation}
 	if o := strings.ToLower(q.Get("orientation")); o == "portrait" || o == "landscape" || o == "square" {
 		f.orientation = o
+		f.strictOrientation = true
 	}
 	f.includeTags = append(splitCSV(q.Get("tag")), splitCSV(q.Get("include_tag"))...)
 	f.excludeTags = splitCSV(q.Get("exclude_tag"))
@@ -178,7 +180,7 @@ func contains(list []string, v string) bool {
 }
 
 func (f filter) match(img *Image) bool {
-	if f.orientation != "" && img.Orientation != "" && img.Orientation != "unknown" && img.Orientation != f.orientation {
+	if f.orientation != "" && img.Orientation != f.orientation && (f.strictOrientation || (img.Orientation != "" && img.Orientation != "unknown")) {
 		return false
 	}
 	if len(f.includeCats) > 0 && !contains(f.includeCats, img.Category) {
@@ -226,7 +228,7 @@ func pickRandom(imgs []*Image) *Image {
 
 func imageMeta(img *Image) map[string]any {
 	return map[string]any{
-		"id": img.ID, "url": "/v1/image/" + img.ID,
+		"id": img.ID, "url": "/api/image/" + img.ID,
 		"width": img.Width, "height": img.Height,
 		"orientation": img.Orientation, "size": img.Size,
 		"category": img.Category, "tags": img.Tags, "ai_tags": img.AITags,
@@ -438,6 +440,9 @@ func (s *server) randomHandler(defaultOrientation string) http.HandlerFunc {
 			orient = uaOrientation(r.UserAgent())
 		}
 		f := parseFilter(r, orient)
+		if defaultOrientation != "" {
+			f.strictOrientation = true
+		}
 		img := pickRandom(s.filtered(f))
 		if img == nil && f.orientation != "" {
 			// Fall back to any orientation so a small library still answers,
@@ -695,7 +700,7 @@ func (s *server) handleTagPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(imgs))
 	for _, img := range imgs {
-		out = append(out, map[string]any{"id": img.ID, "url": "/v1/image/" + img.ID})
+		out = append(out, map[string]any{"id": img.ID, "url": "/api/image/" + img.ID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tag": name, "images": out})
 }

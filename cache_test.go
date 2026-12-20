@@ -73,7 +73,7 @@ func TestDiskCacheFirstFetchThenHit(t *testing.T) {
 	srv, h, ids, getCount, rawCount := countingCloud(t)
 	id := ids["a.jpg"]
 
-	rec := get(t, h, "/v1/image/"+id)
+	rec := get(t, h, "/api/image/"+id)
 	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
 		rec.Header().Get("X-Cache") != "miss" {
 		t.Fatalf("first fetch %d %q X-Cache=%q", rec.Code, rec.Body, rec.Header().Get("X-Cache"))
@@ -94,7 +94,7 @@ func TestDiskCacheFirstFetchThenHit(t *testing.T) {
 		t.Fatalf("stats %+v", st)
 	}
 
-	rec = get(t, h, "/v1/image/"+id)
+	rec = get(t, h, "/api/image/"+id)
 	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
 		rec.Header().Get("X-Cache") != "hit" {
 		t.Fatalf("second fetch %d %q X-Cache=%q", rec.Code, rec.Body, rec.Header().Get("X-Cache"))
@@ -111,7 +111,7 @@ func TestDiskCacheFirstFetchThenHit(t *testing.T) {
 	if etag == "" {
 		t.Fatal("cached response has no ETag")
 	}
-	req := httptest.NewRequest(http.MethodGet, "/v1/image/"+id, nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/image/"+id, nil)
 	req.Header.Set("If-None-Match", etag)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -120,7 +120,7 @@ func TestDiskCacheFirstFetchThenHit(t *testing.T) {
 	}
 
 	// Range from the cached copy.
-	req = httptest.NewRequest(http.MethodGet, "/v1/image/"+id, nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/image/"+id, nil)
 	req.Header.Set("Range", "bytes=4-7")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -136,12 +136,12 @@ func TestDiskCacheFirstFetchThenHit(t *testing.T) {
 func TestDiskCacheCorruptRefetch(t *testing.T) {
 	srv, h, ids, _, rawCount := countingCloud(t)
 	id := ids["a.jpg"]
-	_ = get(t, h, "/v1/image/"+id)
+	_ = get(t, h, "/api/image/"+id)
 	path := filepath.Join(srv.dataDir, "cache", id+".jpg")
 	if err := os.Truncate(path, 3); err != nil {
 		t.Fatal(err)
 	}
-	rec := get(t, h, "/v1/image/"+id)
+	rec := get(t, h, "/api/image/"+id)
 	if rec.Code != 200 || rec.Body.String() != "JPEGDATA" ||
 		rec.Header().Get("X-Cache") != "miss" {
 		t.Fatalf("after corrupt %d %q X-Cache=%q", rec.Code, rec.Body, rec.Header().Get("X-Cache"))
@@ -150,7 +150,7 @@ func TestDiskCacheCorruptRefetch(t *testing.T) {
 		t.Fatalf("raw=%d want 2 (refetched)", rawCount.Load())
 	}
 	// And the refetch re-cached a whole copy.
-	rec = get(t, h, "/v1/image/"+id)
+	rec = get(t, h, "/api/image/"+id)
 	if rec.Header().Get("X-Cache") != "hit" || rawCount.Load() != 2 {
 		t.Fatalf("re-cached hit X-Cache=%q raw=%d", rec.Header().Get("X-Cache"), rawCount.Load())
 	}
@@ -200,7 +200,7 @@ func TestDiskCacheLRUEviction(t *testing.T) {
 func TestDiskCacheClear(t *testing.T) {
 	srv, h, ids, _, rawCount := countingCloud(t)
 	id := ids["a.jpg"]
-	_ = get(t, h, "/v1/image/"+id)
+	_ = get(t, h, "/api/image/"+id)
 	if srv.diskCache().stats().Count != 1 {
 		t.Fatal("expected 1 cached image before clear")
 	}
@@ -212,7 +212,7 @@ func TestDiskCacheClear(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(srv.dataDir, "cache", id+".jpg")); !os.IsNotExist(err) {
 		t.Fatalf("cleared file still on disk: %v", err)
 	}
-	rec := get(t, h, "/v1/image/"+id)
+	rec := get(t, h, "/api/image/"+id)
 	if rec.Header().Get("X-Cache") != "miss" || rawCount.Load() != 2 {
 		t.Fatalf("after clear X-Cache=%q raw=%d, want miss/2",
 			rec.Header().Get("X-Cache"), rawCount.Load())

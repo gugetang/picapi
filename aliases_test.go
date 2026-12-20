@@ -129,7 +129,7 @@ func TestSlugifyName(t *testing.T) {
 // build full links (origin + /api/beauty) without the alias table.
 func TestTagCategorySlugs(t *testing.T) {
 	_, h := aliasServer(t)
-	for _, path := range []string{"/v1/tags", "/v1/featured-tags?limit=30"} {
+	for _, path := range []string{"/api/tags", "/api/featured-tags?limit=30"} {
 		rec := get(t, h, path)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s status %d", path, rec.Code)
@@ -154,7 +154,7 @@ func TestTagCategorySlugs(t *testing.T) {
 			t.Fatalf("%s slugs %v", path, slugs)
 		}
 	}
-	rec := get(t, h, "/v1/categories")
+	rec := get(t, h, "/api/categories")
 	var cats struct {
 		Categories []map[string]any `json:"categories"`
 	}

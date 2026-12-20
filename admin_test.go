@@ -56,7 +56,7 @@ func registerAdmin(t *testing.T, h http.Handler) []*http.Cookie {
 
 func siteConfigNeedsSetup(t *testing.T, h http.Handler) bool {
 	t.Helper()
-	rec := adminReq(t, h, "GET", "/v1/site-config", "", nil)
+	rec := adminReq(t, h, "GET", "/api/site-config", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("site-config: %d %s", rec.Code, rec.Body)
 	}

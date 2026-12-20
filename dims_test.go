@@ -172,7 +172,7 @@ func TestCloudDimsProbeAndOrientation(t *testing.T) {
 
 	// Orientation filters now select cloud images.
 	for _, orient := range []string{"landscape", "portrait"} {
-		rec := get(t, h, "/v1/random?orientation="+orient+"&format=json")
+		rec := get(t, h, "/api/random?orientation="+orient+"&format=json")
 		var meta map[string]any
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &meta) != nil {
 			t.Fatalf("random %s status %d body %s", orient, rec.Code, rec.Body.String())
@@ -189,7 +189,7 @@ func TestCloudDimsProbeAndOrientation(t *testing.T) {
 	}
 	// Meta carries real dimensions.
 	img := cloudByName(store, "portrait.png")
-	rec = get(t, h, "/v1/image/"+img.ID+"/meta")
+	rec = get(t, h, "/api/image/"+img.ID+"/meta")
 	var meta map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
 		t.Fatal(err)
