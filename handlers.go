@@ -512,7 +512,7 @@ func (s *server) handleNamedRandom(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	img := pickRandom(matched)
-	if img == nil && r.URL.Query().Get("orientation") == "" {
+	if (len(matched) == 0 || (len(matched) < 20 && len(pool) >= 100)) && r.URL.Query().Get("orientation") == "" {
 		// Adaptive orientation found nothing in this pool; fall back to
 		// any orientation so the suffix still answers.
 		f.orientation = ""
