@@ -42,9 +42,9 @@ nav.main a.active{color:#1f9bd8;border-bottom:2px solid #1f9bd8}
 .pwrap img{width:100%;aspect-ratio:16/7.9;object-fit:cover;display:block;cursor:pointer}
 .ptags{position:absolute;left:14px;bottom:14px;background:rgba(11,34,57,.55);color:#fff;border-radius:999px;padding:5px 14px;font-size:13px;backdrop-filter:blur(8px)}
 .expand{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border-radius:50%;border:none;background:#fff;color:#0b2239;cursor:pointer;font-size:17px}
-.thumbrow{display:grid;grid-template-columns:repeat(4,1fr) 48px;gap:10px;margin-top:12px}
+.thumbrow{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
 .thumbs{display:contents}.thumbs img{width:100%;aspect-ratio:16/10.5;object-fit:cover;border-radius:10px;cursor:pointer;background:#e8f5fc}
-.thumbbtns{display:grid;gap:8px}.thumbbtns button{border:1px solid #dceef8;background:#f2f9fe;border-radius:9px;color:#2fa8e0;cursor:pointer;font-size:17px}
+.thumbbtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}.thumbbtns button{width:34px;height:34px;border:1px solid #dceef8;background:rgba(255,255,255,.92);border-radius:9px;color:#2fa8e0;cursor:pointer;font-size:16px;box-shadow:0 4px 14px rgba(11,34,57,.12)}
 .pbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .pbar select,.pbar input{border:1px solid #dceef8;border-radius:8px;padding:7px 10px;font-size:13px;background:#fff}
 .pbar button{border:1px solid #dceef8;background:#fff;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;font-weight:600}
@@ -69,11 +69,11 @@ nav.main a.active{color:#1f9bd8;border-bottom:2px solid #1f9bd8}
 .aside{display:grid;gap:26px}
 .chips{display:flex;gap:10px;flex-wrap:wrap}
 .chip{background:#e8f5fc;color:#1f8fd0;border:none;border-radius:9px;padding:9px 18px;font-size:15px;cursor:pointer}
-.chip.on{background:#2fa8e0;color:#fff;font-weight:700}.chip small{opacity:.75}
+.chip.on{background:#2fa8e0;color:#fff;font-weight:700}.chip small{opacity:.75}.chip.alias{background:#f2f9fe;color:#5b93b5}
 .use{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;background:linear-gradient(180deg,#eef7fd,#fff)}
 .use p{color:#476176;margin:8px 0 16px}
 .copybtn{border:1px solid #cfe7f5;background:#fff;border-radius:9px;padding:9px 16px;cursor:pointer;font-weight:600}
-.snippet{background:#0b2239;color:#a5f3fc;border-radius:12px;padding:16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;align-self:center}
+.snippet{background:#0b2239;color:#a5f3fc;border-radius:12px;padding:16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre;overflow-x:auto;word-break:normal;overflow-wrap:normal;align-self:center;line-height:1.7}
 footer{border-top:1px solid #e3eef5;margin-top:36px;padding:20px 0;color:#5b7a90;font-size:14px}
 .foot{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
 .foot nav{display:flex;gap:26px;margin:0 auto}.foot nav a{color:#476176}
@@ -85,14 +85,14 @@ footer{border-top:1px solid #e3eef5;margin-top:36px;padding:20px 0;color:#5b7a90
 .controls button{border:1px solid #dceef8;background:#fff;border-radius:9px;padding:8px 18px;cursor:pointer;font-weight:600}
 .controls .primary{background:#2fa8e0;color:#fff;border-color:#2fa8e0}.muted{color:#5b7a90;font-size:13px}
 @media(max-width:1120px){nav.main{display:none}.hero-grid{grid-template-columns:1fr}.content{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:640px){.wrap{padding:0 16px}.hbar{gap:14px}.brand h1{font-size:20px}.hright{gap:12px}.hright .gh{display:none}.cta{padding:9px 13px}.hero{padding:34px 0 20px}.hero h2{font-size:42px}.sub{font-size:16px}.stats{grid-template-columns:1fr 1fr;gap:12px}.stat{padding:16px}.sicon{display:none}.stat b{font-size:24px}.use{grid-template-columns:1fr}.eprow .desc{display:none}.thumbrow{grid-template-columns:repeat(4,1fr) 40px;gap:6px}}
+@media(max-width:640px){.wrap{padding:0 16px}.hbar{gap:14px}.brand h1{font-size:20px}.hright{gap:12px}.hright .gh{display:none}.cta{padding:9px 13px}.hero{padding:34px 0 20px}.hero h2{font-size:42px}.sub{font-size:16px}.stats{grid-template-columns:1fr 1fr;gap:12px}.stat{padding:16px}.sicon{display:none}.stat b{font-size:24px}.use{grid-template-columns:1fr}.eprow .desc{display:none}.thumbrow{grid-template-columns:repeat(4,1fr);gap:6px}}
 </style></head><body>
 <header><div class="wrap hbar">
 <a class="brand" href="/"><span class="logo">▦</span><h1 id="siteName">AlicloudPicAPI</h1><span class="badge02">02</span></a>
-<nav class="main"><a class="active" href="/">Overview</a><a href="/docs">Endpoints</a><a href="/tags">Images</a><a href="/tags">Tags</a><a href="/docs">Docs</a></nav>
+<nav class="main"><a class="active" href="/">Overview</a><a href="/docs">Endpoints</a><a href="/tags">Images</a><a href="/tags">Tags</a></nav>
 <div class="hright"><a class="gh" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a><a href="/docs">Docs</a><a class="cta" href="/api/random" target="_blank" rel="noopener">随机出图 →</a></div>
 </div></header>
-<div class="setup-banner" id="setupBanner"><div class="wrap">首次部署：请先<a href="/admin/register">注册管理员账号</a>，再在后台设置图片路径与云盘。</div></div>
+<div class="setup-banner" id="setupBanner"><div class="wrap">首次部署：请先注册管理员账号，<a href="/admin/register">去注册</a>，再在后台设置图片路径与云盘。</div></div>
 <div class="notice" id="notice"><div class="wrap" id="noticeText"></div></div>
 
 <section class="hero"><div class="wrap hero-grid">
@@ -187,7 +187,11 @@ const s=cfg.stats;
 $("stats").innerHTML=[["▦",s.images,"Total images","持续更新"],["⚡",s.galleries,"Galleries","文件夹图集"],["◎",s.categories,"Categories","顶层分类"],["▤",s.tags,"Tags","文件夹即标签"]]
 .map(([i,v,k,sub])=>`<div class="stat"><span class="sicon">${i}</span><div><b>${v}</b><span>${k}</span><small>${sub}</small></div></div>`).join("");
 const hot=await(await fetch("/api/featured-tags?limit=11")).json();
-$("hotTags").innerHTML=hot.tags.map((t,i)=>`<button class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></button>`).join("")+`<a class="chip" href="/tags">+ All</a>`;
+const aliases=["beauty","scenery","portrait","anime","wallpaper","nature","cosplay","sky","city","animal","other"];
+const have=new Set(hot.tags.map(t=>t.name));
+$("hotTags").innerHTML=hot.tags.map(t=>`<button class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></button>`).join("")
++aliases.filter(a=>!have.has(a)).map(a=>`<button class="chip alias" data-hot-tag="${a}">${a}</button>`).join("")
++`<a class="chip" href="/tags">+ All</a>`;
 document.querySelectorAll("[data-hot-tag]").forEach(el=>el.onclick=()=>setTag(el.dataset.hotTag));
 loadPreview();loadThumbs();
 eps.slice(1).forEach(async([p],i)=>{const t0=performance.now();try{await fetch(p+(p.includes("tags")?"":"?format=json"));$("ms"+(i+1)).textContent=Math.round(performance.now()-t0)+"ms"}catch(e){}});}
