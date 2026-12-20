@@ -70,7 +70,7 @@ nav.main a.active{color:#1f9bd8;border-bottom:2px solid #1f9bd8}
 .aside{display:grid;gap:26px}
 .chips{display:flex;gap:10px;flex-wrap:wrap}
 .chip{background:#e8f5fc;color:#1f8fd0;border:none;border-radius:9px;padding:8px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
-.chip.on{background:#2fa8e0;color:#fff;font-weight:700}.chip small{opacity:.75}.chip.alias{background:#f2f9fe;color:#5b93b5}
+.chip.on{background:#2fa8e0;color:#fff;font-weight:700}.chip small{opacity:.75}.chip.alias{background:#f2f9fe;color:#5b93b5}.chip.alias.on,.chip.on{background:#2fa8e0;color:#fff;font-weight:700}
 .use{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;background:#0b2239;color:#fff;border-color:#0b2239;padding-bottom:64px}
 .use p{color:#b9d4e6;margin:8px 0 16px}
 .copybtn{position:absolute;left:26px;bottom:20px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:#fff;border-radius:9px;padding:8px 16px;cursor:pointer;font-weight:600}
@@ -174,7 +174,7 @@ $("previewId").textContent="id: "+String(img.id).slice(0,6);
 lastPreviewTags=img.tags;renderPreviewTags();
 $("respMs").textContent="~"+ms+"ms";epMs[0]=ms+"ms";const m0=$("ms0");if(m0)m0.textContent=epMs[0];
 }catch(e){}}
-async function loadThumbs(){try{const rs=await Promise.all([1,2,3,4].map(()=>fetch("/api/random?format=json").then(r=>r.json())));
+async function loadThumbs(){try{const q=currentTag?"&tag="+encodeURIComponent(currentTag):"";const rs=await Promise.all([1,2,3,4].map(()=>fetch("/api/random?format=json"+q).then(r=>r.json())));
 $("thumbs").innerHTML=rs.map(i=>`<img src="${i.url}" alt="">`).join("");
 [...$("thumbs").children].forEach((el,i)=>el.onclick=()=>{previewUrl=rs[i].url;$("previewImg").src=rs[i].url;
 $("previewId").textContent="id: "+String(rs[i].id).slice(0,6);
@@ -186,7 +186,7 @@ $("moreThumbs").onclick=loadThumbs;
 $("previewImg").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
 $("expandBtn").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
 function setTag(n){currentTag=currentTag===n?"":n;
-document.querySelectorAll("[data-hot-tag]").forEach(el=>el.classList.toggle("on",el.dataset.hotTag===currentTag));loadPreview()}
+document.querySelectorAll("[data-hot-tag]").forEach(el=>el.classList.toggle("on",el.dataset.hotTag===currentTag));loadPreview();loadThumbs()}
 
 function renderStats(){const s=lastStats;if(!s)return;
 const L=lang==="zh"?[["图片总数","↑ 持续更新"],["图集","↑ 文件夹图集"],["分类","↑ 顶层分类"],["标签","↑ 文件夹即标签"]]:[["Total images","↑ updating"],["Galleries","↑ folder sets"],["Categories","↑ top-level"],["Tags","↑ folder = tag"]];
