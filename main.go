@@ -58,6 +58,7 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.Handle("GET /pc", api(s.randomHandler("landscape")))
 	mux.Handle("GET /mobile", api(s.randomHandler("portrait")))
 	mux.Handle("GET /api/random", api(s.randomHandler("")))
+	mux.Handle("GET /api/random/batch", api(s.handleRandomBatch))
 	mux.Handle("GET /api/pc", api(s.randomHandler("landscape")))
 	mux.Handle("GET /api/mobile", api(s.randomHandler("portrait")))
 	// English slug suffixes, e.g. /api/beauty /api/scenery /api/sky
@@ -67,16 +68,16 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.Handle("GET /api/{name}", api(s.handleNamedRandom))
 
 	// API.
-	mux.Handle("GET /api/image/{id}", api(s.handleImage))
+	mux.HandleFunc("GET /api/image/{id}", s.handleImage)
 	mux.Handle("GET /api/image/{id}/meta", api(s.handleImageMeta))
 	mux.Handle("GET /api/tags", api(s.handleTags))
-	mux.Handle("GET /api/featured-tags", api(s.handleFeaturedTags))
+	mux.HandleFunc("GET /api/featured-tags", s.handleFeaturedTags)
 	mux.Handle("GET /api/tag/{name}/preview", api(s.handleTagPreview))
 	mux.Handle("GET /api/categories", api(s.handleCategories))
 	mux.Handle("GET /api/galleries", api(s.handleGalleries))
 	mux.Handle("GET /api/gallery/random", api(s.handleGalleryRandom))
 	mux.Handle("GET /api/gallery/{id}", api(s.handleGallery))
-	mux.Handle("GET /api/site-config", api(s.handleSiteConfig))
+	mux.HandleFunc("GET /api/site-config", s.handleSiteConfig)
 	mux.Handle("POST /api/feedback", api(s.handleFeedback))
 
 	// Admin backend (first-run registration, login, settings, pickers).

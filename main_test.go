@@ -160,11 +160,11 @@ func TestRateLimit(t *testing.T) {
 	srv, _ := testServer(t)
 	h := srv.routes(newRateLimiter(3, time.Minute))
 	for i := 0; i < 3; i++ {
-		if rec := get(t, h, "/api/site-config"); rec.Code != 200 {
+		if rec := get(t, h, "/api/random?format=json"); rec.Code != 200 {
 			t.Fatalf("request %d status %d", i, rec.Code)
 		}
 	}
-	rec := get(t, h, "/api/site-config")
+	rec := get(t, h, "/api/random?format=json")
 	if rec.Code != 429 || rec.Header().Get("Retry-After") == "" {
 		t.Fatalf("over limit status %d retry-after %q", rec.Code, rec.Header().Get("Retry-After"))
 	}

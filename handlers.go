@@ -469,6 +469,27 @@ func (s *server) randomHandler(defaultOrientation string) http.HandlerFunc {
 	}
 }
 
+// handleRandomBatch serves GET /api/random/batch?count=12: up to count
+// distinct random image metas in one request, so the homepage thumbnail
+// strip does not burn a dozen rate-limit slots per load.
+func (s *server) handleRandomBatch(w http.ResponseWriter, r *http.Request) {
+	count := queryInt(r, "count", 12, 1, 24)
+	pool := s.filtered(parseFilter(r, ""))
+	if len(pool) == 0 {
+		writeErr(w, http.StatusNotFound, "no image matches the filter")
+		return
+	}
+	rand.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
+	if count > len(pool) {
+		count = len(pool)
+	}
+	out := make([]map[string]any, 0, count)
+	for _, img := range pool[:count] {
+		out = append(out, imageMeta(img))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"images": out, "count": len(out)})
+}
+
 // handleNamedRandom serves GET /api/{name}: an English slug suffix such
 // as /api/beauty, /api/scenery, /api/sky, resolved through the alias
 // table (aliases.go) to a folder-tag name; a folder tag that is
