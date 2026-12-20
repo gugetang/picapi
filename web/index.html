@@ -6,20 +6,20 @@
 <title>图片 API</title>
 <style>
 :root{
-  --bg:#eef6f1;--frame:#ffffff;--card:rgba(255,255,255,.92);--card2:#f4faf6;
-  --text:#10231a;--muted:#5f7268;--line:#dfeae3;--line2:#c8ddd0;
-  --accent:#16a34a;--accent2:#22c55e;--grad:linear-gradient(92deg,#22c55e,#16a34a);
-  --on-accent:#fff;--chip:#eef7f1;--code-bg:#f0f7f2;--code-text:#14532d;
+  --bg:#eef7fd;--frame:#ffffff;--card:rgba(255,255,255,.92);--card2:#f2f9fe;
+  --text:#0b2239;--muted:#5b7a90;--line:#dceef8;--line2:#bcdcf2;
+  --accent:#1f9bd8;--accent2:#38b6e8;--grad:linear-gradient(92deg,#38b6e8,#1f8fd0);
+  --on-accent:#fff;--chip:#e8f5fc;--code-bg:#eef7fd;--code-text:#0b5a86;
   --warn-bg:#fff7e6;--warn-line:#f5c542;--warn-text:#7a5200;
-  --shadow:0 10px 30px rgba(22,101,52,.08);--shadow-lg:0 24px 60px rgba(22,101,52,.14);
-  --header-bg:rgba(255,255,255,.85);--ok:#16a34a;--overlay:rgba(16,35,26,.45);
+  --shadow:0 10px 30px rgba(31,143,208,.08);--shadow-lg:0 24px 60px rgba(31,143,208,.14);
+  --header-bg:rgba(255,255,255,.85);--ok:#1f9bd8;--overlay:rgba(16,35,26,.45);
   --hero-shade:linear-gradient(90deg,rgba(255,255,255,.94) 0%,rgba(255,255,255,.82) 42%,rgba(255,255,255,.15) 75%),linear-gradient(0deg,var(--frame),transparent 40%);
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark){:root{
   --bg:#030b1c;--frame:#050f24;--card:rgba(13,30,55,.62);--card2:rgba(10,24,46,.72);
   --text:#eaf4ff;--muted:#9db8d2;--line:rgba(125,211,252,.18);--line2:rgba(125,211,252,.34);
-  --accent:#22d3ee;--accent2:#38bdf8;--grad:linear-gradient(92deg,#22d3ee,#2563eb);
+  --accent:#22d3ee;--accent2:#38bdf8;--grad:linear-gradient(92deg,#22d3ee,#1f8fd0);
   --on-accent:#04222e;--chip:rgba(56,189,248,.10);--code-bg:rgba(2,8,23,.72);--code-text:#a5f3fc;
   --warn-bg:rgba(245,197,66,.10);--warn-line:rgba(245,197,66,.45);--warn-text:#fcd34d;
   --shadow:0 18px 44px rgba(0,0,0,.42),inset 0 1px 0 rgba(186,230,253,.08);
@@ -57,7 +57,7 @@ h3{font-size:15px;margin:22px 0 10px;color:var(--muted)}
 header{display:flex;align-items:center;gap:26px;padding:16px 34px;background:var(--header-bg);
   backdrop-filter:blur(16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
-.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#38bdf8,#2563eb);
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#38bdf8,#1f8fd0);
   display:grid;place-items:center;color:#fff;font-size:20px;box-shadow:0 8px 18px rgba(37,99,235,.35)}
 .brand h1{font-size:25px;margin:0;letter-spacing:-.02em;white-space:nowrap}
 .brand h1 sup{font-size:11px;color:var(--accent);font-weight:800;margin-left:3px}
@@ -425,12 +425,12 @@ function linkRow(name,path,sub){
     `<button data-copy-url="${esc(url)}">复制</button></div>`;
 }
 const apiList=[
-  ["▦","#7c3aed","随机图片","获取一张随机图片","/api/random",["JSON","直链"],"按设备自适应横竖屏"],
-  ["▦","#0d9488","横屏随机","桌面端横图","/api/pc",["直链"],"landscape 方向"],
-  ["▦","#db2777","竖屏随机","移动端竖图","/api/mobile",["直链"],"portrait 方向"],
-  ["#","#d97706","按标签随机","英文后缀出图","/api/scenery",["JSON","直链"],"如 /api/beauty、/api/sky"],
-  ["☰","#2563eb","全部标签","标签与数量","/api/tags",["JSON"],"文件夹即标签"],
-  ["▦","#0891b2","随机图集","整个文件夹图集","/api/gallery/random",["JSON"],"含子级图片"],
+  ["▦","#1f9bd8","随机图片","获取一张随机图片","/api/random",["JSON","直链"],"按设备自适应横竖屏"],
+  ["▦","#38b6e8","横屏随机","桌面端横图","/api/pc",["直链"],"landscape 方向"],
+  ["▦","#2f80ed","竖屏随机","移动端竖图","/api/mobile",["直链"],"portrait 方向"],
+  ["#","#56ccf2","按标签随机","英文后缀出图","/api/scenery",["JSON","直链"],"如 /api/beauty、/api/sky"],
+  ["☰","#1f8fd0","全部标签","标签与数量","/api/tags",["JSON"],"文件夹即标签"],
+  ["▦","#35a7db","随机图集","整个文件夹图集","/api/gallery/random",["JSON"],"含子级图片"],
 ];
 $("apiRows").innerHTML=apiList.map(([icon,color,name,sub,path,fmt,desc])=>
   `<tr><td><span class="rname"><span class="ricon" style="background:${color}">${icon}</span><span>${esc(name)}<small>${esc(sub)}</small></span></span></td>`+
