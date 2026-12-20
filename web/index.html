@@ -230,6 +230,33 @@ footer nav a{color:var(--muted)}
   .hide-m{display:none}
   .apilink{flex-wrap:wrap}.apilink .lname{flex-basis:100%}
 }
+
+/* 2号布局对齐 */
+body{padding:0;background:#fff}
+.frame{max-width:none;border:none;border-radius:0;box-shadow:none}
+header,.hero,.content,footer{padding-left:max(34px,calc((100% - 1480px)/2));padding-right:max(34px,calc((100% - 1480px)/2))}
+.hero{background:linear-gradient(180deg,#eef7fd,#fff);padding-top:44px;padding-bottom:34px}
+.hero-grid{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:56px}
+.hero-copy h2{font-size:clamp(44px,4.6vw,66px)}
+.hero-cta{display:none}
+.preview{padding:16px;border-radius:16px}
+.phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:700}
+.phead .pref{position:static;background:var(--chip);color:var(--accent);border-color:var(--line)}
+.pwrap{border-radius:12px}
+.pwrap img{aspect-ratio:16/8.6}
+.pbadge{top:auto;bottom:14px;left:14px}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.thumbs img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;cursor:pointer;background:var(--chip)}
+.stats{gap:16px;background:none;border:none;box-shadow:none;overflow:visible;margin:6px max(34px,calc((100% - 1480px)/2)) 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.stat+.stat{border-left:1px solid var(--line)}
+.content{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:28px;padding-top:28px}
+.apitable{margin-top:0}
+.aside{display:grid;gap:18px;align-content:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+.snippet{background:#0b2239;color:#dbeafe;border-radius:12px;padding:14px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all}
+@media(max-width:860px){.content{grid-template-columns:1fr}.hero-grid{grid-template-columns:1fr}}
+@media(max-width:640px){body{padding:0}.frame{border-radius:0}header,.hero,.content,footer{padding-left:16px;padding-right:16px}.stats{margin:6px 16px 0}.thumbs{grid-template-columns:repeat(4,1fr);gap:6px}.pbar>*{flex:1 1 40%}}
 </style>
 </head>
 <body>
@@ -271,11 +298,12 @@ footer nav a{color:var(--muted)}
     <div class="hero-feats"><span>无需 Key 即可调用</span><span>JSON / 直链双格式</span><span>按设备自适应横竖屏</span><span>支持 HTTPS 直链</span></div>
   </div>
   <section class="preview">
+    <div class="phead"><span>图片预览</span><button class="pref" id="refreshBtnTop" type="button">↻</button></div>
     <div class="pwrap">
       <img id="previewImg" alt="随机图片预览">
       <span class="pbadge">◎ 今日推荐</span>
-      <button class="pref" id="refreshBtnTop" type="button">↻</button>
     </div>
+    <div class="thumbs" id="thumbs"></div>
     <div class="pbar">
       <div class="pmeta"><b id="previewTitle">随机图片</b><span id="previewMeta"></span></div>
       <select id="orientation">
@@ -288,23 +316,26 @@ footer nav a{color:var(--muted)}
       <button id="copyPreviewBtn" type="button">复制链接</button>
       <button id="downloadBtn" type="button">下载原图</button>
     </div>
-      <div class="fvalue"><span id="respMs">—</span><small> ms</small></div>
-      <div class="fsub">随机接口实时测量</div></div>
   </section>
 </div></section>
 
 <div class="stats" id="stats"></div>
 
 <div class="content"><div class="main-col">
-<section>
-  <div class="sec-head"><div><h2>热门标签</h2><p>点击标签随机出图</p></div>
-  <a href="/tags">全部标签 →</a></div>
-  <div class="chips" id="hotTags"></div>
-</section>
 <section class="apitable">
   <div class="ahead"><div><h2>常用接口</h2><p>全部接口与参数见文档页</p></div>
-  <a class="cta ghost" href="/docs">接口文档 →</a></div>
+  <a class="cta ghost" href="/docs">全部接口 →</a></div>
   <table><tbody id="apiRows"></tbody></table>
+</section>
+</div><div class="aside">
+<section class="panel">
+  <div class="sec-head"><div><h2>热门标签</h2></div><a href="/tags">全部标签 →</a></div>
+  <div class="chips" id="hotTags"></div>
+</section>
+<section class="panel">
+  <div class="sec-head"><div><h2>接入你的项目</h2><p>一行代码，每次加载随机出图</p></div></div>
+  <div class="snippet" id="snippet"></div>
+  <div class="controls"><button id="copySnippet" type="button">复制代码</button><a class="cta ghost" href="/docs">接口文档 →</a></div>
 </section>
 </div></div>
 
@@ -401,6 +432,12 @@ async function loadPreview(){
     ($("exResp")||{}).textContent=JSON.stringify({url:origin+img.url,width:img.width,height:img.height},null,2);
   }catch(e){$("previewMeta").textContent="暂无符合条件的图片";}
 }
+$("snippet").textContent=`fetch("${origin}/api/random?format=json")\n  .then(r => r.json())\n  .then(d => console.log(d.url))`;
+$("copySnippet").onclick=e=>copyText($("snippet").textContent,e.target);
+async function loadThumbs(){try{const rs=await Promise.all([1,2,3,4].map(()=>fetch("/api/random?format=json").then(r=>r.json())));
+$("thumbs").innerHTML=rs.map(i=>`<img src="${i.url}" alt="">`).join("");
+[...$("thumbs").children].forEach((el,i)=>el.onclick=()=>{previewUrl=rs[i].url;$("previewImg").src=rs[i].url;});}catch(e){}}
+loadThumbs();
 $("refreshBtn").onclick=loadPreview;
 $("refreshBtnTop").onclick=loadPreview;
 $("copyPreviewBtn").onclick=e=>{if(previewUrl)copyText(origin+previewUrl,e.target);};
