@@ -136,7 +136,7 @@ nav.main-nav a.active::after{content:"";position:absolute;left:0;right:0;bottom:
 .stat small{display:block;color:var(--muted);font-size:12px}
 
 /* 内容区 主栏+右栏 */
-.content{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;padding:36px 34px 0;align-items:start}
+.content{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:36px 34px 0;align-items:start}
 .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
 .sec-head h2::after{content:"";display:inline-block;width:44px;height:4px;border-radius:2px;background:var(--grad);margin-left:12px;vertical-align:middle}
 .sec-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
@@ -245,9 +245,9 @@ footer nav a{color:var(--muted)}
   <div class="brand"><span class="logo">▦</span><h1 id="siteName">图片 API</h1></div>
   <nav class="main-nav">
     <a class="active" href="/">首页</a>
-    <a href="#docs">接口文档</a>
+    <a href="/docs">文档</a>
     <a href="/tags">分类标签</a>
-    <a href="#links">API 链接</a>
+    <a href="/docs">接口</a>
     <a href="/admin">设置</a>
   </nav>
   <div class="searchbox">⌕<input id="headSearch" placeholder="搜索接口 / 标签…"><kbd>⌘K</kbd></div>
@@ -272,8 +272,8 @@ footer nav a{color:var(--muted)}
       <button id="copyHeroUrl" type="button">复制</button>
       <button class="primary" id="heroRandom" type="button">⇄ 随机一张</button></div>
     <div class="hero-cta">
-      <a class="cta" href="#docs">&lt;/&gt; 查看 API 文档</a>
-      <a class="cta ghost" href="#links">在线测试 →</a>
+      <a class="cta" href="/docs">&lt;/&gt; 查看 API 文档</a>
+      <a class="cta ghost" href="/docs">全部接口 →</a>
     </div>
     <div class="hero-feats"><span>无需 Key 即可调用</span><span>JSON / 直链双格式</span><span>按设备自适应横竖屏</span><span>支持 HTTPS 直链</span></div>
   </div>
@@ -305,78 +305,23 @@ footer nav a{color:var(--muted)}
 
 <div class="content"><div class="main-col">
 <section>
-  <div class="sec-head"><div><h2>热门分类标签</h2><p>点击标签，快速获取对应分类的随机图片</p></div>
-  <a href="/tags">查看全部标签 →</a></div>
+  <div class="sec-head"><div><h2>热门标签</h2><p>点击标签随机出图</p></div>
+  <a href="/tags">全部标签 →</a></div>
   <div class="chips" id="hotTags"></div>
-  <div class="tag-cards" id="tagCards"></div>
-  <h3>精选标签</h3>
-  <div class="chips" id="featuredTags"></div>
 </section>
-
-<section class="apitable" id="links">
-  <div class="ahead"><div><h2>API 接口列表</h2><p>所有接口均支持 GET 请求 · 支持跨域调用</p></div>
-  <a class="cta ghost" href="#docs">全部文档 →</a></div>
-  <table>
-    <tr><th>接口名称</th><th>请求地址</th><th class="hide-m">返回格式</th><th class="hide-m">说明</th><th>状态</th><th>操作</th></tr>
-    <tbody id="apiRows"></tbody>
-  </table>
+<section class="apitable">
+  <div class="ahead"><div><h2>常用接口</h2><p>全部接口与参数见文档页</p></div>
+  <a class="cta ghost" href="/docs">接口文档 →</a></div>
+  <table><tbody id="apiRows"></tbody></table>
 </section>
-
-<h3>按标签出图</h3>
-<div class="apilinks" id="tagLinks"><div class="apilink"><span class="muted">加载中…</span></div></div>
-<p class="muted" id="tagLinksNote"></p>
-<h3>数据接口</h3>
-<div class="apilinks" id="dataLinks"></div>
-
-<section class="apitable" id="docs">
-  <div class="ahead"><div><h2>接口文档</h2><p>参数与返回说明</p></div></div>
-  <table>
-    <tr><th>接口</th><th>说明</th></tr>
-    <tr><td><code>GET /random</code></td><td>随机图片，按设备自动选横竖屏</td></tr>
-    <tr><td><code>GET /api/pc</code> / <code>GET /api/mobile</code></td><td>随机横屏 / 竖屏图片</td></tr>
-    <tr><td><code>GET /api/random</code></td><td>同 /random，支持全部筛选参数</td></tr>
-    <tr><td><code>GET /api/beauty</code>、<code>GET /api/scenery</code>、<code>GET /api/sky</code></td><td>英文后缀：按文件夹标签随机出图（内置中英别名表，实际可用后缀以图库文件夹名为准），全部按设备自适应横竖屏</td></tr>
-    <tr><td><code>GET /api/image/{id}</code></td><td>按 id 取原图</td></tr>
-    <tr><td><code>GET /api/image/{id}/meta</code></td><td>图片元数据 JSON</td></tr>
-    <tr><td><code>GET /api/tags</code> / <code>GET /api/categories</code></td><td>全部文件夹标签 / 顶层文件夹分类（兼容）列表与数量</td></tr>
-    <tr><td><code>GET /api/featured-tags?limit=20</code></td><td>按数量取精选标签</td></tr>
-    <tr><td><code>GET /api/tag/{name}/preview</code></td><td>该标签 6 张随机预览</td></tr>
-    <tr><td><code>GET /api/galleries?limit=20&amp;offset=0</code></td><td>文件夹图集分页列表（每个文件夹一个图集，含子级图片）</td></tr>
-    <tr><td><code>GET /api/gallery/{id}</code> / <code>GET /api/gallery/random</code></td><td>文件夹图集详情 / 随机文件夹图集</td></tr>
-    <tr><td><code>GET /api/site-config</code></td><td>站点信息与统计（<code>needs_setup=true</code> 表示尚未注册管理员账号）</td></tr>
-  </table>
-</section>
-<p class="muted docnote">随机接口筛选参数：<code>tag</code>、<code>category</code>、<code>orientation=portrait|landscape</code>、<code>include_tag</code>、<code>exclude_tag</code>、<code>include_category</code>、<code>exclude_category</code>（逗号分隔多值）；<code>format=json</code> 返回元数据而非图片。英文后缀同样支持 <code>format=json</code> 与 <code>orientation=</code> 显式覆盖自适应。所有出图接口支持裁剪压缩参数：<code>crop=portrait|landscape|1:1|9:16|16:9|4:3|3:4</code> 中心裁剪（横图可裁竖版），<code>w=1080</code> 限宽缩放，可组合如 <code>?crop=9:16&amp;w=1080</code>，输出 JPEG；webp/avif 原样出图并带 <code>X-Crop: unsupported</code> 头。单 IP 限流，超限返回 429。</p>
-
-<h2 style="margin:34px 0 16px">常见问题</h2>
-<details><summary>图片多久更新一次？</summary><p>服务端定时重扫图片目录，新图片放进目录后自动收录，无需重启。</p></details>
-<details><summary>标签和图集怎么来的？</summary><p>文件夹就是标签：图片路径上每一级文件夹名都是它的标签；每个文件夹同时是一个图集，包含直属和子级图片。categories 接口为兼容保留，只返回顶层文件夹。</p></details>
-<details><summary>为什么返回 404 / 429？</summary><p>404 表示没有符合筛选条件的图片；429 表示请求太频繁，稍后再试。</p></details>
-<details><summary>可以直接把 /random 用作背景图吗？</summary><p>可以，它直接返回图片流。需要固定某一张时，用 format=json 拿到 id 后访问 /api/image/{id}。</p></details>
-</div>
-
-<aside class="aside">
-  <section class="panel">
-    <div class="panel-head"><h2>&lt;/&gt; 快速接入</h2><span class="muted">JSON</span></div>
-    <pre><button data-copy>复制</button><code id="ex3"></code></pre>
-    <p class="resp">Response <b>200 OK</b> · <span id="respMs2">—</span>ms</p>
-    <pre><code id="exResp"></code></pre>
-    <a class="cta" href="#docs">查看完整文档</a>
-  </section>
-  <section class="panel">
-    <div class="panel-head"><h2>快速调用</h2></div>
-    <pre><button data-copy>复制</button><code id="ex1"></code></pre>
-    <pre><button data-copy>复制</button><code id="ex2"></code></pre>
-  </section>
-</aside>
-</div>
+</div></div>
 
 <footer>
   <span class="fitem"><b>⚡ 本地缓存加速</b>拉过的图本地秒出</span>
   <span class="fitem"><b>🔒 HTTPS 安全加密</b>直链调用</span>
   <span class="fitem"><b>▦ 无需 Key</b>打开即可调用</span>
   <span class="copy" id="footCopy">图片 API · 让图片更简单</span>
-  <nav><a href="/tags">全部标签</a><a href="#docs">接口文档</a><a href="/admin">设置</a><a href="#" id="feedbackLink2">联系我们</a></nav>
+  <nav><a href="/tags">全部标签</a><a href="/docs">文档</a><a href="/admin">设置</a><a href="#" id="feedbackLink2">联系我们</a></nav>
 </footer>
 </div>
 
@@ -399,10 +344,10 @@ const $=id=>document.getElementById(id);
 const origin=location.origin;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("heroUrl").textContent=origin+"/api/random?format=json";
-$("ex1").textContent=`<img src="${origin}/random" alt="随机图片">`;
-$("ex2").textContent=`curl "${origin}/api/random?orientation=landscape&format=json"`;
-$("ex3").textContent=`// 一行代码，获取随机图片\nfetch("${origin}/api/random?format=json")\n  .then(res => res.json())\n  .then(data => console.log(data.url))`;
-$("exResp").textContent=`{\n  "url": "${origin}/api/image/{id}",\n  "width": 1920,\n  "height": 1080\n}`;
+($("ex1")||{}).textContent=`<img src="${origin}/random" alt="随机图片">`;
+($("ex2")||{}).textContent=`curl "${origin}/api/random?orientation=landscape&format=json"`;
+($("ex3")||{}).textContent=`// 一行代码，获取随机图片\nfetch("${origin}/api/random?format=json")\n  .then(res => res.json())\n  .then(data => console.log(data.url))`;
+($("exResp")||{}).textContent=`{\n  "url": "${origin}/api/image/{id}",\n  "width": 1920,\n  "height": 1080\n}`;
 async function copyText(text,btn){
   try{await navigator.clipboard.writeText(text);}
   catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
@@ -438,22 +383,12 @@ $("apiRows").innerHTML=apiList.map(([icon,color,name,sub,path,fmt,desc])=>
   `<td class="hide-m">${fmt.map(f=>`<span class="fmt">${f}</span>`).join("")}</td>`+
   `<td class="hide-m muted">${esc(desc)}</td><td><span class="status">正常</span></td>`+
   `<td><button class="test" data-test="${esc(origin+path)}">测试 →</button></td></tr>`).join("");
-$("dataLinks").innerHTML=[
-  ["全部标签","/api/tags",""],["顶层分类","/api/categories",""],
-  ["精选标签","/api/featured-tags?limit=20",""],["图集列表","/api/galleries?limit=20&offset=0",""],
-  ["随机图集","/api/gallery/random",""],["站点统计","/api/site-config",""],
-].map(([n,p,s])=>linkRow(n,p,s)).join("");
+
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-copy-url]"); if(b)copyText(b.dataset.copyUrl,b);
   const t=e.target.closest("[data-test]"); if(t)window.open(t.dataset.test,"_blank");
 });
-function renderTagLinks(tags,total){
-  if(!tags.length){$("tagLinks").innerHTML='<div class="apilink"><span class="muted">暂无标签，图片放进文件夹后自动生成</span></div>';return;}
-  $("tagLinks").innerHTML=tags.slice(0,30).map(t=>
-    linkRow(t.name,"/api/"+encodeURIComponent(t.slug||t.name),t.count+" 张")).join("");
-  $("tagLinksNote").innerHTML=total>30
-    ?`只列热门前 30 个标签（共 ${total} 个），全部标签见 <a href="/tags">标签页</a>，任意标签都可拼 ${esc(origin)}/api/标签后缀`:"";
-}
+function renderTagLinks(){}
 
 let currentTag="";let previewUrl="";
 async function loadPreview(){
@@ -465,7 +400,7 @@ async function loadPreview(){
   try{
     const r=await fetch("/api/random?"+p);
     const ms=Math.round(performance.now()-t0);
-    $("respMs").textContent=ms;$("respMs2").textContent=ms;
+    $("respMs").textContent=ms;($("respMs2")||{}).textContent=ms;
     if(!r.ok)throw new Error(r.status);
     const img=await r.json();
     previewUrl=img.url;$("previewImg").src=img.url;
@@ -473,7 +408,7 @@ async function loadPreview(){
     $("previewImg").onclick=()=>window.open(img.url,"_blank");
     $("previewTitle").textContent=img.tags.length?img.tags.join(" · "):"随机图片";
     $("previewMeta").textContent=`${img.width} × ${img.height}`+(img.tags.length?" · "+img.tags.map(x=>"#"+x).join(" "):"");
-    $("exResp").textContent=JSON.stringify({url:origin+img.url,width:img.width,height:img.height},null,2);
+    ($("exResp")||{}).textContent=JSON.stringify({url:origin+img.url,width:img.width,height:img.height},null,2);
   }catch(e){$("previewMeta").textContent="暂无符合条件的图片";}
 }
 $("refreshBtn").onclick=loadPreview;
@@ -508,24 +443,6 @@ async function init(){
   $("hotTags").innerHTML='<span class="chip on" data-hot-tag="">✦ 全部</span>'+hot.tags.map(t=>
     `<span class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></span>`).join("");
   document.querySelectorAll("[data-hot-tag]").forEach(el=>el.onclick=()=>setTag(el.dataset.hotTag));
-  const ft=await (await fetch("/api/featured-tags?limit=30")).json();
-  $("featuredTags").innerHTML=ft.tags.map(t=>
-    `<span class="chip" data-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></span>`).join("")||'<span class="muted">暂无标签</span>';
-  document.querySelectorAll("[data-tag]").forEach(el=>el.onclick=()=>setTag(el.dataset.tag));
-  renderTagLinks(ft.tags,s.tags);
-  const cards=ft.tags.slice(0,4);
-  $("tagCards").innerHTML=cards.map(t=>`<div class="tag-card" data-card-tag="${esc(t.name)}">
-    <img alt="${esc(t.name)}" loading="lazy"><div class="tlabel"><span>${esc(t.name)}</span><small>${t.count} 张 · 随机</small></div></div>`).join("");
-  document.querySelectorAll("[data-card-tag]").forEach(el=>el.onclick=()=>{
-    setTag(el.dataset.cardTag);window.scrollTo({top:0,behavior:"smooth"});});
-  cards.forEach(async(t,i)=>{
-    try{const pv=await (await fetch("/api/tag/"+encodeURIComponent(t.name)+"/preview")).json();
-      const first=(pv.images||pv.preview||[])[0];
-      const url=first&&(first.url||(first.id?"/api/image/"+first.id:""));
-      if(url)document.querySelectorAll("#tagCards img")[i].src=url;}catch(e){}
-  });
-  if(ft.tags.length)$("ex3").textContent=
-    `// 一行代码，获取随机图片\nfetch("${origin}/api/${encodeURIComponent(ft.tags[0].slug||ft.tags[0].name)}?format=json")\n  .then(res => res.json())\n  .then(data => console.log(data.url))`;
   loadPreview();
 }
 init();

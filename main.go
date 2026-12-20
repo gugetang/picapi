@@ -102,6 +102,7 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	}
 	mux.HandleFunc("GET /{$}", page("index.html"))
 	mux.HandleFunc("GET /tags", page("tags.html"))
+	mux.HandleFunc("GET /docs", page("docs.html"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
