@@ -17,6 +17,7 @@ nav.main a{color:#22384c;padding:20px 2px 16px}
 nav.main a.active{color:#1f9bd8;border-bottom:2px solid #1f9bd8}
 .hright{display:flex;align-items:center;gap:22px;font-size:15px}
 .hright a{color:#22384c}
+.langbtn{height:36px;border:1px solid #d7ecf8;background:#fff;border-radius:9px;color:#1f8fd0;padding:0 13px;cursor:pointer;font-weight:700;font-size:14px;white-space:nowrap}
 .cta{display:inline-flex;align-items:center;height:44px;background:#2fa8e0;color:#fff!important;border-radius:9px;padding:0 18px;font-weight:700;white-space:nowrap}
 .setup-banner{background:#fff7e6;border-bottom:1px solid #f5c542;color:#7a5200;padding:12px 0;display:none}
 .setup-banner.show{display:block}.notice{background:#e8f5fc;padding:10px 0;display:none}
@@ -89,59 +90,78 @@ footer{border-top:1px solid #e3eef5;margin-top:36px;padding:20px 0;color:#5b7a90
 </style></head><body>
 <header><div class="wrap hbar">
 <a class="brand" href="/"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4 M9 9h.01"/></svg></span><h1 id="siteName">AlicloudPicAPI</h1><span class="badge02">02</span></a>
-<nav class="main"><a class="active" href="/">Overview</a><a href="/docs">Endpoints</a><a href="/tags">Images</a><a href="/tags">Tags</a></nav>
-<div class="hright"><a class="gh" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a><a href="/docs">Docs</a><a class="cta" href="/api/random" target="_blank" rel="noopener">Random Image →</a></div>
+<nav class="main"><a class="active" href="/" data-i18n="navOverview">概览</a><a href="/docs" data-i18n="navEndpoints">接口</a><a href="/tags" data-i18n="navImages">图片</a><a href="/tags" data-i18n="navTags">标签</a></nav>
+<div class="hright"><a class="gh" href="https://github.com/gugetang/picapi" target="_blank" rel="noopener">GitHub</a><a href="/docs" data-i18n="navDocs">文档</a><button class="langbtn" id="langToggle" title="切换语言 / Switch language">EN</button><a class="cta" href="/api/random" target="_blank" rel="noopener" data-i18n="cta">随机图片 →</a></div>
 </div></header>
-<div class="setup-banner" id="setupBanner"><div class="wrap">首次部署：请先注册管理员账号，<a href="/admin/register">去注册</a>，再在后台设置图片路径与云盘。</div></div>
+<div class="setup-banner" id="setupBanner"><div class="wrap" data-i18n-html="setup">首次部署：请先注册管理员账号，<a href="/admin/register">去注册</a>，再在后台设置图片路径与云盘。</div></div>
 <div class="notice" id="notice"><div class="wrap" id="noticeText"></div></div>
 
 <section class="hero"><div class="wrap hero-grid">
 <div>
-<span class="pill"><i></i>v2.0 — Now faster with cache &amp; WebP</span>
-<h2>Random images,<br>one <em>simple API.</em></h2>
-<p class="sub">Fetch high-quality random photos in real time.<br>Free, fast and ready for any project.</p>
+<span class="pill"><i></i><span data-i18n="pill">v2.0 — 缓存与 WebP，更快</span></span>
+<h2 data-i18n-html="h2">随机图片，<br>一个<em>简单接口。</em></h2>
+<p class="sub" data-i18n-html="sub">实时获取高质量随机图片。<br>免费、快速，适用于任何项目。</p>
 <div class="urlbar"><span style="color:#2fa8e0">&lt;/&gt;</span><span class="get">GET</span><code id="heroUrl"></code>
-<button class="iconbtn" id="copyHeroUrl" title="复制">⧉</button>
-<button class="randombtn" id="heroRandom">⇄ Random</button></div>
-<div class="feats"><span>⚡ <span id="respMs">—</span> response</span><span>·</span><span>🛡 No key required</span><span>·</span><span>✓ CORS enabled</span></div>
+<button class="iconbtn" id="copyHeroUrl" title="复制" data-i18n-title="copy">⧉</button>
+<button class="randombtn" id="heroRandom" data-i18n="randomBtn">⇄ 随机</button></div>
+<div class="feats"><span>⚡ <span id="respMs">—</span> <span data-i18n="respUnit">响应</span></span><span>·</span><span>🛡 <span data-i18n="noKey">无需密钥</span></span><span>·</span><span>✓ <span data-i18n="cors">支持跨域</span></span></div>
 </div>
 <section class="preview">
-<div class="phead"><b>Photo Preview</b><span class="right"><span class="pid" id="previewId">id: —</span><button class="iconbtn" id="refreshBtnTop" title="刷新">↻</button></span></div>
-<div class="pwrap"><img id="previewImg" alt="随机图片预览"><span class="ptags" id="previewTags">random</span><button class="expand" id="expandBtn" title="打开原图">⤢</button></div>
-<div class="thumbrow"><div class="thumbs" id="thumbs"></div><div class="thumbbtns"><button id="moreThumbs" title="换一批">＋</button><button id="refreshBtn2" title="刷新">↻</button></div></div>
+<div class="phead"><b data-i18n="previewTitle">图片预览</b><span class="right"><span class="pid" id="previewId">id: —</span><button class="iconbtn" id="refreshBtnTop" title="刷新" data-i18n-title="refresh">↻</button></span></div>
+<div class="pwrap"><img id="previewImg" alt="随机图片预览"><span class="ptags" id="previewTags">随机</span><button class="expand" id="expandBtn" title="打开原图" data-i18n-title="openOriginal">⤢</button></div>
+<div class="thumbrow"><div class="thumbs" id="thumbs"></div><div class="thumbbtns"><button id="moreThumbs" title="换一批" data-i18n-title="more">＋</button><button id="refreshBtn2" title="刷新" data-i18n-title="refresh">↻</button></div></div>
 </section>
 </div>
 <div class="wrap"><div class="stats" id="stats"></div></div>
 </section>
 
 <div class="wrap content">
-<section class="card"><div class="cardhead"><h3>API Endpoints</h3><a href="/docs">View all →</a></div><div id="apiRows"></div></section>
+<section class="card"><div class="cardhead"><h3 data-i18n="apiTitle">接口列表</h3><a href="/docs" data-i18n="viewAll">查看全部 →</a></div><div id="apiRows"></div></section>
 <div class="aside">
-<section class="card"><div class="cardhead"><h3>Popular Tags</h3><a href="/tags">All tags →</a></div><div class="chips" id="hotTags"></div></section>
-<section class="card use"><div><h3 style="margin:0;font-size:18px">Use in your project</h3><p>Add one line and get a new image on every load.</p>
-<button class="copybtn" id="copySnippet">⧉ Copy snippet</button></div><div class="snippet" id="snippet"></div></section>
+<section class="card"><div class="cardhead"><h3 data-i18n="tagsTitle">热门标签</h3><a href="/tags" data-i18n="allTags">全部标签 →</a></div><div class="chips" id="hotTags"></div></section>
+<section class="card use"><div><h3 style="margin:0;font-size:18px" data-i18n="useTitle">在项目中使用</h3><p data-i18n="useDesc">一行代码，每次加载一张新图。</p>
+<button class="copybtn" id="copySnippet" data-i18n="copySnippet">⧉ 复制代码</button></div><div class="snippet" id="snippet"></div></section>
 </div></div>
 
 <footer><div class="wrap foot"><span id="footCopy"></span>
-<nav><a href="/docs">Docs</a><a href="/tags">Tags</a><a href="/admin">设置</a><a href="#" id="feedbackLink">反馈</a></nav>
-<span>Made for developers 💙</span></div></footer>
+<nav><a href="/docs" data-i18n="navDocs">文档</a><a href="/tags" data-i18n="navTags">标签</a><a href="/admin" data-i18n="settings">设置</a><a href="#" id="feedbackLink" data-i18n="feedback">反馈</a></nav>
+<span data-i18n="made">为开发者而作 💙</span></div></footer>
 
-<div class="modal" id="feedbackModal"><div class="dialog"><h3 style="margin:0">意见反馈</h3>
-<label>昵称（可空）</label><input id="fbName"><label>联系方式（可空）</label><input id="fbContact">
-<label>内容</label><textarea id="fbMessage" rows="4"></textarea>
-<div class="controls"><button class="primary" id="fbSubmit">提交</button><button id="fbClose">取消</button><span class="muted" id="fbTip"></span></div>
+<div class="modal" id="feedbackModal"><div class="dialog"><h3 style="margin:0" data-i18n="fbTitle">意见反馈</h3>
+<label data-i18n="fbName">昵称（可空）</label><input id="fbName"><label data-i18n="fbContact">联系方式（可空）</label><input id="fbContact">
+<label data-i18n="fbMessage">内容</label><textarea id="fbMessage" rows="4"></textarea>
+<div class="controls"><button class="primary" id="fbSubmit" data-i18n="submit">提交</button><button id="fbClose" data-i18n="cancel">取消</button><span class="muted" id="fbTip"></span></div>
 </div></div>
 
 <script>
 const $=id=>document.getElementById(id),origin=location.origin;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let lang=localStorage.getItem("picapi-lang")==="en"?"en":"zh";
+const I18N={
+zh:{navOverview:"概览",navEndpoints:"接口",navImages:"图片",navTags:"标签",navDocs:"文档",cta:"随机图片 →",setup:'首次部署：请先注册管理员账号，<a href="/admin/register">去注册</a>，再在后台设置图片路径与云盘。',pill:"v2.0 — 缓存与 WebP，更快",h2:"随机图片，<br>一个<em>简单接口。</em>",sub:"实时获取高质量随机图片。<br>免费、快速，适用于任何项目。",copy:"复制",randomBtn:"⇄ 随机",respUnit:"响应",noKey:"无需密钥",cors:"支持跨域",previewTitle:"图片预览",refresh:"刷新",openOriginal:"打开原图",more:"换一批",apiTitle:"接口列表",viewAll:"查看全部 →",tagsTitle:"热门标签",allTags:"全部标签 →",useTitle:"在项目中使用",useDesc:"一行代码，每次加载一张新图。",copySnippet:"⧉ 复制代码",settings:"设置",feedback:"反馈",made:"为开发者而作 💙",fbTitle:"意见反馈",fbName:"昵称（可空）",fbContact:"联系方式（可空）",fbMessage:"内容",submit:"提交",cancel:"取消",fbEmpty:"请填写内容",fbOk:"已提交，谢谢！",fbFail:"提交失败",all:"+ 全部",alt:"随机图片预览"},
+en:{navOverview:"Overview",navEndpoints:"Endpoints",navImages:"Images",navTags:"Tags",navDocs:"Docs",cta:"Random Image →",setup:'First deploy: register the admin account first, <a href="/admin/register">register</a>, then set the image path and cloud drive in the backend.',pill:"v2.0 — Now faster with cache & WebP",h2:"Random images,<br>one <em>simple API.</em>",sub:"Fetch high-quality random photos in real time.<br>Free, fast and ready for any project.",copy:"Copy",randomBtn:"⇄ Random",respUnit:"response",noKey:"No key required",cors:"CORS enabled",previewTitle:"Photo Preview",refresh:"Refresh",openOriginal:"Open original",more:"More",apiTitle:"API Endpoints",viewAll:"View all →",tagsTitle:"Popular Tags",allTags:"All tags →",useTitle:"Use in your project",useDesc:"Add one line and get a new image on every load.",copySnippet:"⧉ Copy snippet",settings:"Settings",feedback:"Feedback",made:"Made for developers 💙",fbTitle:"Feedback",fbName:"Name (optional)",fbContact:"Contact (optional)",fbMessage:"Message",submit:"Submit",cancel:"Cancel",fbEmpty:"Please enter a message",fbOk:"Submitted, thanks!",fbFail:"Submit failed",all:"+ All",alt:"Random image preview"}};
+const TAG_ZH={beauty:"美女",scenery:"风景",portrait:"人像",anime:"动漫",wallpaper:"壁纸",nature:"自然",cosplay:"角色扮演",city:"城市",other:"其他",sky:"天空",random:"随机"};
+const tagLabel=n=>lang==="zh"?(TAG_ZH[n]||n):n;
+let lastStats=null,lastHot=null,lastPreviewTags=null,siteName="";
+function applyLang(){const t=I18N[lang];document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+document.querySelectorAll("[data-i18n]").forEach(el=>{const v=t[el.dataset.i18n];if(v!=null)el.textContent=v});
+document.querySelectorAll("[data-i18n-html]").forEach(el=>{const v=t[el.dataset.i18nHtml];if(v!=null)el.innerHTML=v});
+document.querySelectorAll("[data-i18n-title]").forEach(el=>{const v=t[el.dataset.i18nTitle];if(v!=null)el.title=v});
+$("langToggle").textContent=lang==="zh"?"EN":"中文";
+$("previewImg").alt=t.alt;
+renderEps();if(lastStats)renderStats();if(lastHot)renderHot();renderPreviewTags();renderFoot();}
+$("langToggle").onclick=()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem("picapi-lang",lang);applyLang()};
+function renderPreviewTags(){$("previewTags").textContent=lastPreviewTags&&lastPreviewTags.length?lastPreviewTags.map(tagLabel).join(" / "):tagLabel("random")}
+function renderFoot(){if(siteName)$("footCopy").textContent="© "+new Date().getFullYear()+" "+siteName+(lang==="zh"?" · 作者 Alilang":" · by Alilang")}
 $("heroUrl").textContent=origin+"/api/random";
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t)}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove()}
 if(btn){const o=btn.textContent;btn.textContent="✓";setTimeout(()=>btn.textContent=o,1200)}}
 $("copyHeroUrl").onclick=e=>copyText($("heroUrl").textContent,e.target);
 $("heroRandom").onclick=()=>loadPreview();
-const eps=[["/api/random","Random image"],["/api/pc","Landscape random"],["/api/mobile","Portrait random"],["/api/beauty","Random by tag"],["/api/tags","All tags"]];
-$("apiRows").innerHTML=eps.map(([p,d],i)=>`<div class="eprow"><span class="getb">GET</span><code>${p}</code><span class="desc">${d}</span><span class="ms" id="ms${i}">—</span><button data-copy="${origin+p}" title="复制">⧉</button></div>`).join("");
+const eps=[["/api/random",{zh:"随机图片",en:"Random image"}],["/api/pc",{zh:"横屏随机",en:"Landscape random"}],["/api/mobile",{zh:"竖屏随机",en:"Portrait random"}],["/api/beauty",{zh:"按标签随机",en:"Random by tag"}],["/api/tags",{zh:"全部标签",en:"All tags"}]];
+const epMs={};
+function renderEps(){$("apiRows").innerHTML=eps.map(([p,d],i)=>`<div class="eprow"><span class="getb">GET</span><code>${p}</code><span class="desc">${d[lang]}</span><span class="ms" id="ms${i}">${epMs[i]||"—"}</span><button data-copy="${origin+p}" title="${I18N[lang].copy}">⧉</button></div>`).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-copy]");if(b)copyText(b.dataset.copy,b)});
 let currentTag="",previewUrl="";
 async function loadPreview(){const p=new URLSearchParams({format:"json"});
@@ -151,14 +171,14 @@ try{const r=await fetch("/api/random?"+p);const ms=Math.round(performance.now()-
 if(!r.ok)throw 0;const img=await r.json();
 previewUrl=img.url;$("previewImg").src=img.url;
 $("previewId").textContent="id: "+String(img.id).slice(0,6);
-$("previewTags").textContent=img.tags.length?img.tags.join(" / "):"random";
-$("respMs").textContent="~"+ms+"ms";$("ms0").textContent=ms+"ms";
+lastPreviewTags=img.tags;renderPreviewTags();
+$("respMs").textContent="~"+ms+"ms";epMs[0]=ms+"ms";const m0=$("ms0");if(m0)m0.textContent=epMs[0];
 }catch(e){}}
 async function loadThumbs(){try{const rs=await Promise.all([1,2,3,4].map(()=>fetch("/api/random?format=json").then(r=>r.json())));
 $("thumbs").innerHTML=rs.map(i=>`<img src="${i.url}" alt="">`).join("");
 [...$("thumbs").children].forEach((el,i)=>el.onclick=()=>{previewUrl=rs[i].url;$("previewImg").src=rs[i].url;
 $("previewId").textContent="id: "+String(rs[i].id).slice(0,6);
-$("previewTags").textContent=rs[i].tags.length?rs[i].tags.join(" / "):"random"});}catch(e){}}
+lastPreviewTags=rs[i].tags;renderPreviewTags()});}catch(e){}}
 $("snippet").textContent=`const img = await fetch\n('${origin}/api/random?format=json')\n  .then(r => r.json())`;
 $("copySnippet").onclick=e=>copyText($("snippet").textContent,e.target);
 $("refreshBtnTop").onclick=loadPreview;$("refreshBtn2").onclick=loadPreview;
@@ -167,30 +187,34 @@ $("previewImg").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
 $("expandBtn").onclick=()=>previewUrl&&window.open(previewUrl,"_blank");
 function setTag(n){currentTag=currentTag===n?"":n;
 document.querySelectorAll("[data-hot-tag]").forEach(el=>el.classList.toggle("on",el.dataset.hotTag===currentTag));loadPreview()}
-async function init(){const cfg=await(await fetch("/api/site-config")).json();
-document.title=cfg.name;$("siteName").textContent=cfg.name;
-$("footCopy").textContent="© "+new Date().getFullYear()+" "+cfg.name+" · by Alilang";
-if(cfg.needs_setup)$("setupBanner").classList.add("show");
-if(cfg.announcement){$("noticeText").textContent=cfg.announcement;$("notice").style.display="block"}
-const s=cfg.stats;
-$("stats").innerHTML=[['<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4 M9 9h.01"/></svg>',s.images,"Total images","↑ updating"],['<svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h4v16H6a2 2 0 0 1-2-2z M20 6a2 2 0 0 0-2-2h-4v16h4a2 2 0 0 0 2-2z"/></svg>',s.galleries,"Galleries","↑ folder sets"],['<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5"/></svg>',s.categories,"Categories","↑ top-level"],['<svg viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z M8 8h.01"/></svg>',s.tags,"Tags","↑ folder = tag"]]
-.map(([i,v,k,sub])=>`<div class="stat"><span class="sicon">${i}</span><div><b>${v}</b><span>${k}</span><small>${sub}</small></div></div>`).join("");
-const hot=await(await fetch("/api/featured-tags?limit=11")).json();
+
+function renderStats(){const s=lastStats;if(!s)return;
+const L=lang==="zh"?[["图片总数","↑ 持续更新"],["图集","↑ 文件夹图集"],["分类","↑ 顶层分类"],["标签","↑ 文件夹即标签"]]:[["Total images","↑ updating"],["Galleries","↑ folder sets"],["Categories","↑ top-level"],["Tags","↑ folder = tag"]];
+$("stats").innerHTML=[['<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4 M9 9h.01"/></svg>',s.images],['<svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h4v16H6a2 2 0 0 1-2-2z M20 6a2 2 0 0 0-2-2h-4v16h4a2 2 0 0 0 2-2z"/></svg>',s.galleries],['<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5"/></svg>',s.categories],['<svg viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z M8 8h.01"/></svg>',s.tags]]
+.map(([ic,v],i)=>`<div class="stat"><span class="sicon">${ic}</span><div><b>${v}</b><span>${L[i][0]}</span><small>${L[i][1]}</small></div></div>`).join("");}
+function renderHot(){const hot=lastHot;if(!hot)return;
 const aliases=["beauty","scenery","portrait","anime","wallpaper","nature","cosplay","city","other"];
 const have=new Set(hot.tags.map(t=>t.name));
-$("hotTags").innerHTML=hot.tags.map(t=>`<button class="chip" data-hot-tag="${esc(t.name)}">${esc(t.name)} <small>${t.count}</small></button>`).join("")
-+aliases.filter(a=>!have.has(a)).map(a=>`<button class="chip alias" data-hot-tag="${a}">${a}</button>`).join("")
-+`<a class="chip" href="/tags">+ All</a>`;
-document.querySelectorAll("[data-hot-tag]").forEach(el=>el.onclick=()=>setTag(el.dataset.hotTag));
+$("hotTags").innerHTML=hot.tags.map(t=>`<button class="chip" data-hot-tag="${esc(t.name)}">${esc(tagLabel(t.name))} <small>${t.count}</small></button>`).join("")
++aliases.filter(a=>!have.has(a)).map(a=>`<button class="chip alias" data-hot-tag="${a}">${esc(tagLabel(a))}</button>`).join("")
++`<a class="chip" href="/tags">${I18N[lang].all}</a>`;
+document.querySelectorAll("[data-hot-tag]").forEach(el=>{el.classList.toggle("on",el.dataset.hotTag===currentTag);el.onclick=()=>setTag(el.dataset.hotTag)});}
+async function init(){const cfg=await(await fetch("/api/site-config")).json();
+document.title=cfg.name;$("siteName").textContent=cfg.name;siteName=cfg.name;renderFoot();
+if(cfg.needs_setup)$("setupBanner").classList.add("show");
+if(cfg.announcement){$("noticeText").textContent=cfg.announcement;$("notice").style.display="block"}
+lastStats=cfg.stats;renderStats();
+lastHot=await(await fetch("/api/featured-tags?limit=11")).json();renderHot();
 loadPreview();loadThumbs();
 const pv=cfg.preview_interval_sec==null?5:cfg.preview_interval_sec;
 if(pv>0)setInterval(()=>{if(!document.hidden){loadPreview();loadThumbs()}},pv*1000);
-eps.slice(1).forEach(async([p],i)=>{const t0=performance.now();try{await fetch(p+(p.includes("tags")?"":"?format=json"));$("ms"+(i+1)).textContent=Math.round(performance.now()-t0)+"ms"}catch(e){}});}
+eps.slice(1).forEach(async([p],i)=>{const t0=performance.now();try{await fetch(p+(p.includes("tags")?"":"?format=json"));epMs[i+1]=Math.round(performance.now()-t0)+"ms";const el=$("ms"+(i+1));if(el)el.textContent=epMs[i+1]}catch(e){}});}
+applyLang();
 init();
 $("feedbackLink").onclick=e=>{e.preventDefault();$("feedbackModal").classList.add("open")};
 $("fbClose").onclick=()=>$("feedbackModal").classList.remove("open");
 $("feedbackModal").onclick=e=>{if(e.target.id==="feedbackModal")e.target.classList.remove("open")};
-$("fbSubmit").onclick=async()=>{const m=$("fbMessage").value.trim();if(!m){$("fbTip").textContent="请填写内容";return}
+$("fbSubmit").onclick=async()=>{const m=$("fbMessage").value.trim();if(!m){$("fbTip").textContent=I18N[lang].fbEmpty;return}
 const r=await fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("fbName").value,contact:$("fbContact").value,message:m})});
-$("fbTip").textContent=r.ok?"已提交，谢谢！":"提交失败";if(r.ok)setTimeout(()=>$("feedbackModal").classList.remove("open"),800)};
+$("fbTip").textContent=r.ok?I18N[lang].fbOk:I18N[lang].fbFail;if(r.ok)setTimeout(()=>$("feedbackModal").classList.remove("open"),800)};
 </script></body></html>

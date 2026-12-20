@@ -6,7 +6,7 @@
 *{box-sizing:border-box}body{margin:0;padding:22px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
 .wrap{max-width:1080px;margin:0 auto}header{display:flex;align-items:center;gap:20px;padding:16px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;flex-wrap:wrap}
 .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#38bdf8,#2563eb);display:grid;place-items:center;color:#fff}
-h1{font-size:22px;margin:0}nav{margin-left:auto;display:flex;gap:20px}a{color:var(--accent);text-decoration:none}nav a{color:var(--text)}
+h1{font-size:22px;margin:0}nav{margin-left:auto;display:flex;gap:20px;align-items:center}.langbtn{height:34px;border:1px solid var(--line);background:var(--card);border-radius:9px;color:var(--accent);padding:0 13px;cursor:pointer;font-weight:700;font-size:14px}a{color:var(--accent);text-decoration:none}nav a{color:var(--text)}
 section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:18px}
 h2{margin:0 0 14px;font-size:20px}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px}
@@ -18,7 +18,7 @@ pre{background:var(--code);border:1px solid var(--line);border-radius:12px;paddi
 @media(max-width:640px){body{padding:8px}section{padding:16px}th,td{padding:9px 8px}}
 </style></head><body><div class="wrap">
 <header><span class="logo">▦</span><h1>接口文档</h1>
-<nav><a href="/">首页</a><a href="/tags">分类标签</a><a href="/docs">文档</a><a href="/admin">设置</a></nav></header>
+<nav><a href="/">首页</a><a href="/tags">分类标签</a><a href="/docs">文档</a><a href="/admin">设置</a><button class="langbtn" id="langToggle" title="切换语言 / Switch language">EN</button></nav></header>
 
 <section><h2>图片接口（直接出图）</h2><table>
 <tr><th>接口</th><th>说明</th></tr>
@@ -56,6 +56,35 @@ const o=location.origin;
 ex1.textContent=`<img src="${o}/random" alt="随机图片">`;
 ex2.textContent=`curl "${o}/api/random?orientation=landscape&format=json"`;
 ex3.textContent=`fetch("${o}/api/beauty?format=json")\n  .then(r => r.json())\n  .then(d => console.log(d.url))`;
-fetch("/api/site-config").then(r=>r.json()).then(c=>{document.title="接口文档 · "+c.name;
-foot.textContent="© "+new Date().getFullYear()+" "+c.name+" · by Alilang";}).catch(()=>{});
+let lang=localStorage.getItem("picapi-lang")==="en"?"en":"zh",siteName="";
+const EN={"接口文档":"Documentation","首页":"Home","分类标签":"Tags","文档":"Docs","设置":"Settings",
+"图片接口（直接出图）":"Image APIs (direct image)","接口":"Endpoint","说明":"Description",
+"随机图片，按设备自动选横竖屏":"Random image, orientation adapts to device",
+"同上，支持全部筛选参数":"Same, with all filter parameters",
+"随机横屏图片":"Random landscape image","随机竖屏图片":"Random portrait image",
+"英文后缀按标签随机出图，自适应横竖屏；任意标签都可拼":"English suffix for random image by tag, adaptive orientation; any tag works as",
+"按 id 取原图":"Original image by id",
+"数据接口（JSON）":"Data APIs (JSON)","图片元数据":"Image metadata",
+"全部文件夹标签与数量":"All folder tags with counts",
+"顶层文件夹分类（兼容）":"Top-level folder categories (compat)",
+"精选标签":"Featured tags","该标签 6 张随机预览":"6 random previews for the tag",
+"文件夹图集分页列表":"Paginated folder galleries","图集详情":"Gallery details",
+"随机图集":"Random gallery","站点信息与统计":"Site info and stats",
+"参数":"Parameters","随机接口筛选：":"Random filters:",
+"（逗号分隔）；":"(comma-separated);","返回元数据而非图片。":"returns metadata instead of an image.",
+"裁剪压缩：":"Crop & resize:","中心裁剪，":"center crop,",
+"限宽缩放，可组合如":"max-width resize, combinable e.g.","，输出 JPEG。":", outputs JPEG.",
+"404 表示无符合条件图片；429 表示请求太频繁。文件夹就是标签：路径上每级文件夹名都是标签，每个文件夹同时是一个图集。":"404 means no matching image; 429 means too many requests. Folders are tags: every folder name in the path is a tag, and every folder is also a gallery.",
+"示例":"Examples","图片 API · by Alilang":"Image API · by Alilang"};
+const nodes=[];
+(function walk(n){n.childNodes.forEach(c=>{if(c.nodeType===3){if(c.textContent.trim())nodes.push([c,c.textContent])}else if(c.nodeType===1&&c.tagName!=="SCRIPT"&&c.tagName!=="PRE")walk(c)})})(document.body);
+function applyLang(){document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+document.getElementById("langToggle").textContent=lang==="zh"?"EN":"中文";
+nodes.forEach(([n,orig])=>{const key=orig.trim();
+n.textContent=lang==="en"&&EN[key]?orig.replace(key,EN[key]):orig});
+if(siteName){document.title=(lang==="zh"?"接口文档 · ":"Documentation · ")+siteName;
+foot.textContent="© "+new Date().getFullYear()+" "+siteName+(lang==="zh"?" · 作者 Alilang":" · by Alilang")}}
+document.getElementById("langToggle").onclick=()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem("picapi-lang",lang);applyLang()};
+applyLang();
+fetch("/api/site-config").then(r=>r.json()).then(c=>{siteName=c.name;applyLang()}).catch(()=>{});
 </script></body></html>
