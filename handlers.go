@@ -443,7 +443,12 @@ func (s *server) randomHandler(defaultOrientation string) http.HandlerFunc {
 		if defaultOrientation != "" {
 			f.strictOrientation = true
 		}
-		img := pickRandom(s.filtered(f))
+		pool := s.filtered(f)
+		img := pickRandom(pool)
+		if !f.strictOrientation && len(pool) < 20 && len(s.store.Images()) >= 100 && f.orientation != "" {
+			f.orientation = ""
+			img = pickRandom(s.filtered(f))
+		}
 		if img == nil && f.orientation != "" {
 			// Fall back to any orientation so a small library still answers,
 			// unless the caller explicitly asked for an orientation.
