@@ -178,7 +178,7 @@ func contains(list []string, v string) bool {
 }
 
 func (f filter) match(img *Image) bool {
-	if f.orientation != "" && img.Orientation != "" && img.Orientation != f.orientation {
+	if f.orientation != "" && img.Orientation != "" && img.Orientation != "unknown" && img.Orientation != f.orientation {
 		return false
 	}
 	if len(f.includeCats) > 0 && !contains(f.includeCats, img.Category) {
