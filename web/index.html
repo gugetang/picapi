@@ -50,7 +50,7 @@ nav.main a.active{color:#1f9bd8;border-bottom:2px solid #1f9bd8}
 .thumbtrack{display:flex;gap:10px;width:max-content;animation:thumbscroll 48s linear infinite}
 .thumbs:hover .thumbtrack,.thumbs:active .thumbtrack{animation-play-state:paused}
 @keyframes thumbscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.thumbs img{flex:0 0 auto;width:158px;aspect-ratio:16/10.5;object-fit:cover;border-radius:10px;cursor:pointer;background:#e8f5fc}
+.thumbs img{flex:0 0 auto;width:158px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;cursor:pointer;background:#e8f5fc}
 .thumbbtns{display:flex;flex-direction:column;gap:6px}.thumbbtns button{flex:1;width:36px;border:1px solid #dceef8;background:#f2f9fe;border-radius:9px;color:#2fa8e0;cursor:pointer;font-size:16px}
 .pbar{height:28px;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin-top:8px;align-items:center;scrollbar-width:none}
 .pbar select,.pbar input{height:28px;border:1px solid #dceef8;border-radius:8px;padding:2px 8px;font-size:12px;background:#fff;white-space:nowrap}
@@ -184,7 +184,7 @@ async function loadThumbs(){try{const q=currentTag?"&tag="+encodeURIComponent(cu
 const all=await Promise.all(Array.from({length:12},()=>fetch("/api/random?format=json"+q).then(r=>r.json())));
 const seen=new Set(),rs=all.filter(i=>i&&i.url&&!seen.has(i.id)&&seen.add(i.id));
 if(!rs.length)return;
-const item=i=>`<img src="${i.url}" alt="" data-thumb-id="${i.id}">`;
+const item=i=>`<img src="${i.url}?crop=landscape&w=320" alt="" data-thumb-id="${i.id}">`;
 rs.sort(()=>Math.random()-.5);
 $("thumbs").innerHTML=`<div class="thumbtrack" style="animation-duration:${Math.max(24,rs.length*4)}s">${rs.map(item).join("")}${rs.map(item).join("")}</div>`;
 $("thumbs").querySelector(".thumbtrack").addEventListener("animationiteration",()=>loadThumbs(),{once:true});

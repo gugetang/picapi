@@ -299,7 +299,7 @@ $('loginBtn').onclick=async()=>{
   init();
 };
 $('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
-$('logoutLink').onclick=async e=>{e.preventDefault();await api('POST','/admin/api/logout',{});location.reload();};
+$('logoutLink').onclick=async e=>{e.preventDefault();await api('POST','/admin/api/logout',{});location.href='/';};
 
 $('saveBtn').onclick=async()=>{
   tip('saveTip','保存并重新扫描中…',true);
