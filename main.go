@@ -107,7 +107,7 @@ func (s *server) routes(limiter *rateLimiter) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
-	return securityHeaders(mux)
+	return securityHeaders(s.statsMiddleware(mux))
 }
 
 func main() {

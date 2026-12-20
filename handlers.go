@@ -51,6 +51,8 @@ type server struct {
 	aiMu      sync.Mutex
 	aiRunning bool
 	aiWG      sync.WaitGroup
+	statsOnce sync.Once
+	reqStats  *requestStats
 }
 
 // openlistClient returns the cloud client currently in effect; it can
@@ -865,6 +867,7 @@ func (s *server) handleSiteConfig(w http.ResponseWriter, r *http.Request) {
 			"categories": categories, "tags": tags,
 		},
 		"preview_interval_sec": s.currentSettings().PreviewIntervalSec,
+		"metrics":              s.statsSummary(),
 		"ai":                   s.aiProgress(),
 	})
 }
